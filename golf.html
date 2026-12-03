@@ -1,0 +1,3080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Summit Mini Golf — 6-Hole Alpine Championship</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 52%, #e0f2fe 100%);
+        }
+        .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.75);
+            box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.22);
+        }
+        .game-btn {
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, background-color 0.15s ease;
+        }
+        .game-btn:hover {
+            transform: translateY(-2px);
+        }
+        .game-btn:active {
+            transform: translateY(1px) scale(0.97);
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.86) translateY(14px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop {
+            animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- 3D Three.js Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Top HUD Bar -->
+    <header class="pointer-events-none fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-start justify-between gap-3">
+        <!-- Left: Course Title, Hole Info & Quick-Jump 1-6 Pills -->
+        <div class="pointer-events-auto glass-panel rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white shadow-md shrink-0">
+                <!-- Alpine Flag SVG Icon -->
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 22V4" />
+                    <path d="M4 4l12 4-12 4" fill="currentColor" fill-opacity="0.28" />
+                    <path d="M13 22l5-8 4 8H13z" />
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-display text-slate-800 text-base sm:text-lg font-bold tracking-tight leading-none">Summit Mini Golf</h1>
+                    <span id="hole-badge" class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">Hole 1/6</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                    <p id="hole-name" class="text-xs sm:text-sm font-semibold text-emerald-700 leading-none">Alpine Meadow</p>
+                    <span id="hole-diff-tag" class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">Warmup</span>
+                    <span id="surface-badge" class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Turf</span>
+                </div>
+                <!-- Quick-Jump Hole 1-6 Selector Pills -->
+                <div id="hole-selector" class="flex items-center gap-1 mt-2">
+                    <button data-hole="0" class="hole-pill w-6 h-5 rounded-md text-[11px] font-display font-bold transition-all bg-emerald-500 text-white shadow-sm" title="Hole 1: Alpine Meadow (Par 2)">1</button>
+                    <button data-hole="1" class="hole-pill w-6 h-5 rounded-md text-[11px] font-display font-bold transition-all bg-slate-200/80 text-slate-600 hover:bg-slate-300/80" title="Hole 2: Timber Crossing (Par 3)">2</button>
+                    <button data-hole="2" class="hole-pill w-6 h-5 rounded-md text-[11px] font-display font-bold transition-all bg-slate-200/80 text-slate-600 hover:bg-slate-300/80" title="Hole 3: Windmill Ridge (Par 3)">3</button>
+                    <button data-hole="3" class="hole-pill w-6 h-5 rounded-md text-[11px] font-display font-bold transition-all bg-slate-200/80 text-slate-600 hover:bg-slate-300/80" title="Hole 4: Glacial Dogleg (Par 4)">4</button>
+                    <button data-hole="4" class="hole-pill w-6 h-5 rounded-md text-[11px] font-display font-bold transition-all bg-slate-200/80 text-slate-600 hover:bg-slate-300/80" title="Hole 5: Ravine Pendulums (Par 4)">5</button>
+                    <button data-hole="5" class="hole-pill w-6 h-5 rounded-md text-[11px] font-display font-bold transition-all bg-slate-200/80 text-slate-600 hover:bg-slate-300/80" title="Hole 6: Summit Gauntlet (Par 5)">6</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Par, Strokes, Total & Utility Buttons -->
+        <div class="pointer-events-auto flex items-center gap-2 sm:gap-2.5 ml-auto">
+            <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 flex items-center gap-3 sm:gap-5">
+                <div class="text-center">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Par</span>
+                    <span id="hud-par" class="font-display text-lg sm:text-xl font-bold text-slate-700 leading-none">2</span>
+                </div>
+                <div class="w-px h-7 bg-slate-200"></div>
+                <div class="text-center">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Strokes</span>
+                    <span id="hud-strokes" class="font-display text-lg sm:text-xl font-bold text-emerald-600 leading-none">0</span>
+                </div>
+                <div class="w-px h-7 bg-slate-200 hidden sm:block"></div>
+                <div class="text-center hidden sm:block">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Course</span>
+                    <span id="hud-total" class="font-display text-lg sm:text-xl font-bold text-slate-700 leading-none">E</span>
+                </div>
+            </div>
+
+            <!-- Overview Toggle Button -->
+            <button id="btn-overview" class="game-btn glass-panel rounded-2xl px-3 py-2.5 sm:px-3.5 text-slate-700 hover:text-emerald-600 flex items-center gap-1.5 text-xs sm:text-sm font-semibold" title="Toggle Hole Overview Camera">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"></path>
+                </svg>
+                <span id="camera-label" class="hidden md:inline">Overview</span>
+            </button>
+
+            <!-- Reset Ball Button -->
+            <button id="btn-reset-ball" class="game-btn glass-panel rounded-2xl px-3 py-2.5 sm:px-3.5 text-slate-700 hover:text-amber-600 flex items-center gap-1.5 text-xs sm:text-sm font-semibold" title="Reset Ball to Tee">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                </svg>
+                <span class="hidden md:inline">Reset</span>
+            </button>
+
+            <!-- Sound Mute Toggle -->
+            <button id="btn-mute" class="game-btn glass-panel rounded-2xl p-2.5 sm:p-3 text-slate-700 hover:text-sky-600" title="Toggle Sound Effects" aria-label="Toggle Sound">
+                <svg id="icon-sound-on" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <svg id="icon-sound-off" class="w-5 h-5 hidden text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Dynamic Toast Notification (Splash / Cliff Drop / Surface Info) -->
+    <div id="toast-banner" class="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-all duration-300 transform -translate-y-3">
+        <div class="glass-panel rounded-full px-5 py-2 flex items-center gap-2 shadow-lg border border-sky-200">
+            <span id="toast-icon" class="text-lg">💦</span>
+            <span id="toast-text" class="font-display font-semibold text-sm sm:text-base text-slate-800">Splash! +1 Penalty Stroke</span>
+        </div>
+    </div>
+
+    <!-- Bottom HUD: Slingshot Power Bar & Controls Hint -->
+    <div class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-full max-w-md px-4 flex flex-col items-center gap-2">
+        <!-- Power Meter (Shown when aiming) -->
+        <div id="power-panel" class="hidden w-full glass-panel rounded-2xl px-4 py-2.5 shadow-lg animate-pop">
+            <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider mb-1.5">
+                <span id="power-status" class="text-slate-600">Shot Power</span>
+                <span id="power-pct" class="font-display text-sm text-emerald-600">0%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-200/90 rounded-full overflow-hidden p-0.5">
+                <div id="power-fill" class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-75"></div>
+            </div>
+            <p class="text-[11px] text-slate-500 text-center mt-1.5">Release to putt • Drag back to ball, Right-Click, or Esc to cancel</p>
+        </div>
+
+        <!-- Subtle Controls Hint -->
+        <div id="hint-pill" class="glass-panel rounded-full px-4 py-1.5 text-xs font-medium text-slate-600 shadow-sm text-center">
+            <span class="font-semibold text-emerald-700">Drag back from ball</span> to aim &amp; putt • <span class="font-semibold text-sky-700">Drag elsewhere</span> to orbit • <span class="font-semibold text-slate-700">Scroll</span> to zoom
+        </div>
+    </div>
+
+    <!-- Per-Hole Completion Modal -->
+    <div id="hole-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+        <div class="glass-panel rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl animate-pop">
+            <div id="hole-result-emoji" class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center text-3xl shadow-md mb-3">
+                🏆
+            </div>
+            <p id="hole-modal-subtitle" class="text-xs font-bold uppercase tracking-widest text-emerald-600">Hole 1 Complete</p>
+            <h2 id="hole-result-title" class="font-display text-3xl font-bold text-slate-800 mt-0.5">Birdie!</h2>
+            <p id="hole-result-detail" class="text-sm text-slate-600 mt-1 mb-5">Sunk in 2 strokes (Par 3)</p>
+
+            <div class="grid grid-cols-2 gap-2.5 bg-slate-100/80 rounded-2xl p-3 mb-5">
+                <div>
+                    <span class="block text-[11px] font-bold uppercase text-slate-400">Hole Par</span>
+                    <span id="modal-par" class="font-display text-xl font-bold text-slate-700">3</span>
+                </div>
+                <div>
+                    <span class="block text-[11px] font-bold uppercase text-slate-400">Your Strokes</span>
+                    <span id="modal-strokes" class="font-display text-xl font-bold text-emerald-600">2</span>
+                </div>
+            </div>
+
+            <button id="btn-next-hole" class="game-btn w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-display font-bold text-lg shadow-lg shadow-emerald-600/25">
+                Next Hole →
+            </button>
+        </div>
+    </div>
+
+    <!-- Final 6-Hole Par-21 Championship Scorecard Modal -->
+    <div id="scorecard-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-7 shadow-2xl animate-pop max-h-[92vh] flex flex-col">
+            <div class="text-center mb-4 shrink-0">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-bold uppercase tracking-wider mb-1.5">Alpine Championship Complete</span>
+                <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-800">Summit Scorecard</h2>
+                <p id="scorecard-rank" class="text-sm font-medium text-slate-600 mt-0.5">Championship Mountain Master!</p>
+            </div>
+
+            <div class="overflow-y-auto rounded-2xl border border-slate-200/90 bg-white/80 mb-5">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100/90 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                            <th class="py-2.5 px-3.5">Hole</th>
+                            <th class="py-2.5 px-2.5 text-center">Par</th>
+                            <th class="py-2.5 px-2.5 text-center">Strokes</th>
+                            <th class="py-2.5 px-3.5 text-right">+/-</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scorecard-body" class="divide-y divide-slate-200/70 text-sm font-medium text-slate-700">
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-emerald-50/90 font-display font-bold text-slate-800 border-t-2 border-emerald-200">
+                            <td class="py-3 px-3.5 text-base">Total (6 Holes)</td>
+                            <td id="sc-total-par" class="py-3 px-2.5 text-center text-base">21</td>
+                            <td id="sc-total-strokes" class="py-3 px-2.5 text-center text-base text-emerald-700">21</td>
+                            <td id="sc-total-diff" class="py-3 px-3.5 text-right text-base">E</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <button id="btn-play-again" class="game-btn shrink-0 w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-display font-bold text-lg shadow-lg shadow-sky-600/25">
+                Play Course Again
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // WEB AUDIO SYNTHESIZER (Zero external audio URLs; unlocked on first gesture)
+        // ============================================================================
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.lastShimmerTime = 0;
+                this.lastBunkerTime = 0;
+            }
+
+            unlock() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            ready() {
+                if (this.muted) return false;
+                this.unlock();
+                return !!this.ctx;
+            }
+
+            // Crisp putter strike scaled to shot power (0..1)
+            playPutt(powerNorm = 0.5) {
+                if (!this.ready()) return;
+                const now = this.ctx.currentTime;
+                const p = Math.min(1, Math.max(0.12, powerNorm));
+
+                // Wood/metal putter body thock
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220 + p * 160, now);
+                osc.frequency.exponentialRampToValueAtTime(68, now + 0.085);
+
+                gain.gain.setValueAtTime(0.32 * p + 0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.095);
+
+                // Crisp transient click
+                const clickOsc = this.ctx.createOscillator();
+                const clickGain = this.ctx.createGain();
+                clickOsc.type = 'sine';
+                clickOsc.frequency.setValueAtTime(1150 + p * 600, now);
+                clickOsc.frequency.exponentialRampToValueAtTime(260, now + 0.025);
+                clickGain.gain.setValueAtTime(0.2 * p, now);
+                clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+
+                clickOsc.connect(clickGain);
+                clickGain.connect(this.ctx.destination);
+                clickOsc.start(now);
+                clickOsc.stop(now + 0.03);
+            }
+
+            // Timber rail / moving obstacle knock
+            playWoodHit(speedNorm = 0.5) {
+                if (!this.ready()) return;
+                const now = this.ctx.currentTime;
+                const s = Math.min(1, Math.max(0.1, speedNorm));
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(320 + s * 140, now);
+                osc.frequency.exponentialRampToValueAtTime(105, now + 0.065);
+
+                gain.gain.setValueAtTime(0.28 * s, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.075);
+            }
+
+            // Crisp stone / rock pillar clack
+            playRockHit(speedNorm = 0.5) {
+                if (!this.ready()) return;
+                const now = this.ctx.currentTime;
+                const s = Math.min(1, Math.max(0.1, speedNorm));
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(640 + s * 280, now);
+                osc.frequency.exponentialRampToValueAtTime(195, now + 0.055);
+                gain.gain.setValueAtTime(0.25 * s, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.065);
+            }
+
+            // Crystalline shimmer when gliding onto glacial ice
+            playIceShimmer(speedNorm = 0.5) {
+                if (!this.ready()) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastShimmerTime < 0.35) return;
+                this.lastShimmerTime = now;
+
+                const notes = [1318.5, 1760.0, 2093.0];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.03);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 1.1, now + idx * 0.03 + 0.14);
+                    gain.gain.setValueAtTime(0.05 * Math.min(1, speedNorm + 0.25), now + idx * 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.03 + 0.16);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.03);
+                    osc.stop(now + idx * 0.03 + 0.17);
+                });
+            }
+
+            // Soft muffled snow crunch when entering deep snow bunker
+            playBunkerThud(speedNorm = 0.5) {
+                if (!this.ready()) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastBunkerTime < 0.35) return;
+                this.lastBunkerTime = now;
+
+                const len = Math.floor(this.ctx.sampleRate * 0.14);
+                const buffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < len; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.045));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(430, now);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.24 * Math.min(1, speedNorm + 0.25), now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            // Stream splash hazard
+            playSplash() {
+                if (!this.ready()) return;
+                const now = this.ctx.currentTime;
+
+                const len = Math.floor(this.ctx.sampleRate * 0.34);
+                const buffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < len; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.11));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(920, now);
+                filter.frequency.exponentialRampToValueAtTime(340, now + 0.32);
+                filter.Q.value = 1.4;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.32, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.33);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+
+                // Water bloop droplet
+                const osc = this.ctx.createOscillator();
+                const bGain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(280, now + 0.03);
+                osc.frequency.exponentialRampToValueAtTime(620, now + 0.15);
+                bGain.gain.setValueAtTime(0.16, now + 0.03);
+                bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                osc.connect(bGain);
+                bGain.connect(this.ctx.destination);
+                osc.start(now + 0.03);
+                osc.stop(now + 0.18);
+            }
+
+            // Airy cliff ravine whoosh when dropping into mountain chasm
+            playRavineWhoosh() {
+                if (!this.ready()) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(350, now);
+                osc.frequency.exponentialRampToValueAtTime(72, now + 0.44);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.48);
+            }
+
+            // Subtle aim tick
+            playAimTick(ratio = 0.5) {
+                if (!this.ready()) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(480 + ratio * 420, now);
+                gain.gain.setValueAtTime(0.035, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.03);
+            }
+
+            // Satisfying hollow cup rattle + bright melodic alpine chime!
+            playCupDrop() {
+                if (!this.ready()) return;
+                const now = this.ctx.currentTime;
+
+                // 1. Hollow plastic/metal cup rattle bounces
+                const rattleTimes = [0.0, 0.065, 0.12, 0.165];
+                const rattleFreqs = [520, 680, 590, 760];
+                rattleTimes.forEach((t, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(rattleFreqs[idx], now + t);
+                    osc.frequency.exponentialRampToValueAtTime(220, now + t + 0.048);
+                    gain.gain.setValueAtTime(0.24 * (1 - idx * 0.18), now + t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.052);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + t);
+                    osc.stop(now + t + 0.055);
+                });
+
+                // 2. Bright celebratory arpeggio chime (C5 - E5 - G5 - C6)
+                const chord = [523.25, 659.25, 783.99, 1046.50];
+                chord.forEach((freq, idx) => {
+                    const start = now + 0.18 + idx * 0.075;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.linearRampToValueAtTime(0.16, start + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.58);
+                });
+            }
+        }
+
+        // ============================================================================
+        // MATH & SMOOTH FAIRWAY HEIGHTFIELD HELPERS
+        // ============================================================================
+        const BALL_RADIUS = 0.21;
+        const CUP_RADIUS = 0.42;
+        const GRAVITY = 15.5;
+        const MAX_SHOT_SPEED = 15.2;
+
+        function smoothstepRange(val, edge0, edge1) {
+            const t = Math.max(0, Math.min(1, (val - edge0) / (edge1 - edge0)));
+            return t * t * (3 - 2 * t);
+        }
+
+        function smoothstepDeriv(val, edge0, edge1) {
+            const inv = 1 / (edge1 - edge0);
+            const t = Math.max(0, Math.min(1, (val - edge0) * inv));
+            if (t <= 0 || t >= 1) return 0;
+            return 6 * t * (1 - t) * inv;
+        }
+
+        // ============================================================================
+        // 6-HOLE ALPINE CHAMPIONSHIP COURSE DEFINITIONS (PAR 21 TOTAL)
+        // ============================================================================
+        const HOLES = [
+            {
+                id: 1,
+                name: "Alpine Meadow",
+                difficulty: "Warmup",
+                diffClass: "bg-emerald-100 text-emerald-700",
+                par: 2,
+                tee: { x: 0, z: 8.0 },
+                cup: { x: 0, z: -8.2 },
+                overviewCam: { pos: [8.8, 9.5, 13.8], target: [0, 0.7, -0.5] },
+                getHeight(x, z) {
+                    return 1.35 * smoothstepRange(z, 3.5, -4.2);
+                },
+                getSlope(x, z) {
+                    return {
+                        dhdx: 0,
+                        dhdz: 1.35 * smoothstepDeriv(z, 3.5, -4.2)
+                    };
+                },
+                getSurface(x, z) { return 'turf'; },
+                isInsideFairway(x, z) {
+                    return Math.abs(x) <= 2.35 && z >= -10.5 && z <= 10.2;
+                }
+            },
+            {
+                id: 2,
+                name: "Timber Crossing",
+                difficulty: "Easy",
+                diffClass: "bg-sky-100 text-sky-700",
+                par: 3,
+                tee: { x: 0, z: 9.2 },
+                cup: { x: 0, z: -9.0 },
+                overviewCam: { pos: [10.5, 10.2, 14.5], target: [0, 0.2, 0] },
+                getHeight(x, z) {
+                    if (z < 3.2 && z > -3.2 && Math.abs(x) <= 1.25) {
+                        const norm = z / 3.2;
+                        const arch = Math.max(0, 1 - norm * norm);
+                        return 0.42 * arch * arch;
+                    }
+                    return 0;
+                },
+                getSlope(x, z) {
+                    if (z < 3.2 && z > -3.2 && Math.abs(x) <= 1.25) {
+                        const norm = z / 3.2;
+                        const arch = Math.max(0, 1 - norm * norm);
+                        const dhdz = 0.42 * 2 * arch * (-2 * z / (3.2 * 3.2));
+                        return { dhdx: 0, dhdz };
+                    }
+                    return { dhdx: 0, dhdz: 0 };
+                },
+                getSurface(x, z) { return 'turf'; },
+                isInsideFairway(x, z) {
+                    if (z >= 3.15 && z <= 11.2 && Math.abs(x) <= 2.65) return true;
+                    if (z <= -3.15 && z >= -11.2 && Math.abs(x) <= 2.65) return true;
+                    if (z >= -3.25 && z <= 3.25 && Math.abs(x) <= 1.08) return true;
+                    return false;
+                }
+            },
+            {
+                id: 3,
+                name: "Windmill Ridge",
+                difficulty: "Medium",
+                diffClass: "bg-teal-100 text-teal-700",
+                par: 3,
+                tee: { x: 0, z: 9.6 },
+                cup: { x: 0, z: -9.2 },
+                overviewCam: { pos: [9.6, 9.8, 15.0], target: [0, 1.0, -0.5] },
+                getHeight(x, z) {
+                    return 0.45 * smoothstepRange(z, 6.5, 2.0);
+                },
+                getSlope(x, z) {
+                    return {
+                        dhdx: 0,
+                        dhdz: 0.45 * smoothstepDeriv(z, 6.5, 2.0)
+                    };
+                },
+                getSurface(x, z) { return 'turf'; },
+                isInsideFairway(x, z) {
+                    return Math.abs(x) <= 2.75 && z >= -11.4 && z <= 11.4;
+                }
+            },
+            {
+                id: 4,
+                name: "Glacial Dogleg",
+                difficulty: "Hard",
+                diffClass: "bg-amber-100 text-amber-700",
+                par: 4,
+                tee: { x: -4.2, z: 9.2 },
+                cup: { x: 6.8, z: -6.8 },
+                overviewCam: { pos: [-11.5, 13.5, 15.5], target: [0.5, 0.5, -1.5] },
+                getHeight(x, z) {
+                    return 1.15 * smoothstepRange(x, 1.5, 5.2);
+                },
+                getSlope(x, z) {
+                    return {
+                        dhdx: 1.15 * smoothstepDeriv(x, 1.5, 5.2),
+                        dhdz: 0
+                    };
+                },
+                getSurface(x, z) {
+                    if (x >= -2.0 && x <= 1.5 && z >= -5.25 && z <= -3.85) {
+                        return 'bunker';
+                    }
+                    if (x >= -6.45 && x <= 0.55 && z >= -8.85 && z <= -1.2) {
+                        return 'ice';
+                    }
+                    return 'turf';
+                },
+                isInsideFairway(x, z) {
+                    if (x >= -6.6 && x <= -1.8 && z >= -9.2 && z <= 11.0) return true;
+                    if (x >= -6.6 && x <= 9.2 && z >= -9.2 && z <= -4.0) return true;
+                    return false;
+                }
+            },
+            {
+                id: 5,
+                name: "Ravine Pendulums",
+                difficulty: "Harder",
+                diffClass: "bg-orange-100 text-orange-700",
+                par: 4,
+                tee: { x: 0, z: 10.6 },
+                cup: { x: 0, z: -10.2 },
+                overviewCam: { pos: [11.5, 11.8, 15.5], target: [0, 0.5, 0] },
+                getHeight(x, z) {
+                    const northRise = 0.85 * smoothstepRange(z, -5.2, -8.4);
+                    const spineArch = (z > -4.8 && z < 5.8) ? 0.25 * Math.cos((z - 0.5) * 0.28) : 0;
+                    return northRise + Math.max(0, spineArch);
+                },
+                getSlope(x, z) {
+                    const dhdzNorth = 0.85 * smoothstepDeriv(z, -5.2, -8.4);
+                    let dhdzSpine = 0;
+                    if (z > -4.8 && z < 5.8) {
+                        const val = Math.cos((z - 0.5) * 0.28);
+                        if (val > 0) dhdzSpine = -0.25 * 0.28 * Math.sin((z - 0.5) * 0.28);
+                    }
+                    return { dhdx: 0, dhdz: dhdzNorth + dhdzSpine };
+                },
+                getSurface(x, z) { return 'turf'; },
+                isInsideFairway(x, z) {
+                    if (z >= 6.0 && z <= 12.2 && Math.abs(x) <= 2.55) return true;
+                    if (z >= -5.4 && z <= 6.0 && Math.abs(x) <= 1.55) return true;
+                    if (z >= -12.2 && z <= -5.4 && Math.abs(x) <= 2.65) return true;
+                    return false;
+                }
+            },
+            {
+                id: 6,
+                name: "Summit Gauntlet",
+                difficulty: "Championship",
+                diffClass: "bg-rose-100 text-rose-700",
+                par: 5,
+                tee: { x: 0, z: 11.2 },
+                cup: { x: 0, z: -10.8 },
+                overviewCam: { pos: [13.2, 13.8, 16.8], target: [0, 1.2, -0.5] },
+                getHeight(x, z) {
+                    if (x <= -0.6 && z > -1.8 && z < 6.6) {
+                        const mid = 2.4;
+                        const half = 4.2;
+                        const norm = (z - mid) / half;
+                        const arch = Math.max(0, 1 - norm * norm);
+                        const baseLift = 0.65 * smoothstepRange(z, 6.6, -1.8);
+                        return baseLift + 0.55 * arch * arch;
+                    }
+                    const tier1 = 0.65 * smoothstepRange(z, 6.6, -1.8);
+                    const tier2 = 0.95 * smoothstepRange(z, -5.8, -8.6);
+                    return tier1 + tier2;
+                },
+                getSlope(x, z) {
+                    if (x <= -0.6 && z > -1.8 && z < 6.6) {
+                        const mid = 2.4;
+                        const half = 4.2;
+                        const norm = (z - mid) / half;
+                        const arch = Math.max(0, 1 - norm * norm);
+                        const dArch = 0.55 * 2 * arch * (-2 * (z - mid) / (half * half));
+                        const dBase = 0.65 * smoothstepDeriv(z, 6.6, -1.8);
+                        return { dhdx: 0, dhdz: dBase + dArch };
+                    }
+                    const d1 = 0.65 * smoothstepDeriv(z, 6.6, -1.8);
+                    const d2 = 0.95 * smoothstepDeriv(z, -5.8, -8.6);
+                    return { dhdx: 0, dhdz: d1 + d2 };
+                },
+                getSurface(x, z) {
+                    if (x >= 1.25 && x <= 4.3 && z >= 0.4 && z <= 5.2) return 'ice';
+                    if (x >= 2.6 && x <= 4.35 && z >= -2.0 && z <= 0.2) return 'bunker';
+                    if (x >= -2.95 && x <= -1.5 && z >= -8.0 && z <= -6.2) return 'bunker';
+                    return 'turf';
+                },
+                isInsideFairway(x, z) {
+                    if (z >= 6.6 && z <= 12.8 && x >= -3.6 && x <= 4.5) return true;
+                    if (z >= -1.9 && z <= 6.7 && x >= -2.85 && x <= -1.05) return true;
+                    if (z >= -1.9 && z <= 6.7 && x >= 1.05 && x <= 4.5) return true;
+                    if (z >= -12.8 && z <= -1.8 && x >= -3.2 && x <= 3.2) return true;
+                    return false;
+                }
+            }
+        ];
+
+        // ============================================================================
+        // MAIN 3D GAME ENGINE
+        // ============================================================================
+        class SummitMiniGolf {
+            constructor() {
+                this.sfx = new SoundFX();
+                this.container = document.getElementById('canvas-container');
+
+                // Course & Score State
+                this.currentHoleIndex = 0;
+                this.strokes = new Array(HOLES.length).fill(0);
+                this.currentStrokes = 0;
+                this.state = 'IDLE'; // IDLE, AIMING, ROLLING, SINKING, HOLE_DONE, SCORECARD
+
+                // Ball Physics State
+                this.ballPos = new THREE.Vector3(0, BALL_RADIUS, 8);
+                this.ballVel = new THREE.Vector3(0, 0, 0);
+                this.lastSafePos = new THREE.Vector3(0, BALL_RADIUS, 8);
+                this.lastSurface = 'turf';
+                this.restTimer = 0;
+                this.sinkTimer = 0;
+
+                // Dynamic & Static Hole Colliders
+                this.wallSegments = [];
+                this.circlePillars = [];
+                this.pendulums = [];
+                this.turnstile = null;
+                this.windmillGroup = null;
+                this.windmillBladesGroup = null;
+                this.windmillAngle = 0;
+                this.windmillSpeed = 1.55;
+                this.waterMesh = null;
+                this.flagMesh = null;
+                this.pinGroup = null;
+                this.clouds = [];
+                this.particles = [];
+
+                // Slingshot Aiming & Orbit Camera State
+                this.raycaster = new THREE.Raycaster();
+                this.pointerNDC = new THREE.Vector2();
+                this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+                this.dragWorldPoint = new THREE.Vector3();
+                this.aimVector = new THREE.Vector3();
+                this.aimPower = 0;
+                this.lastTickStep = 0;
+
+                this.isOrbiting = false;
+                this.orbitPrev = { x: 0, y: 0 };
+                this.overviewMode = false;
+                this.camSpherical = { theta: 0, phi: 0.96, radius: 9.2 };
+                this.camTarget = new THREE.Vector3(0, 0.3, 6);
+                this.camDesiredTarget = new THREE.Vector3(0, 0.3, 6);
+                this.flyoverTimer = 0;
+                this.flyoverDuration = 1.15;
+                this.flyoverStartPos = new THREE.Vector3();
+
+                this.clock = new THREE.Clock();
+                this.toastTimeout = null;
+
+                this.initScene();
+                this.buildAlpineEnvironment();
+                this.buildBallAndAimVisuals();
+                this.bindEvents();
+                this.loadHole(0, true);
+            }
+
+            initScene() {
+                this.scene = new THREE.Scene();
+                this.scene.fog = new THREE.FogExp2(0xcbeafe, 0.0082);
+
+                const w = this.container.clientWidth || window.innerWidth;
+                const h = this.container.clientHeight || window.innerHeight;
+                this.camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 260);
+                this.camera.position.set(0, 8, 16);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+                this.renderer.setSize(w, h);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.06;
+                this.container.appendChild(this.renderer.domElement);
+
+                // Warm Alpine Sunlight + Crisp Sky/Pine Hemisphere Ambient Light
+                const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x3f6212, 0.72);
+                hemiLight.position.set(0, 40, 0);
+                this.scene.add(hemiLight);
+
+                this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.12);
+                this.sunLight.position.set(18, 30, 16);
+                this.sunLight.castShadow = true;
+                this.sunLight.shadow.mapSize.width = 2048;
+                this.sunLight.shadow.mapSize.height = 2048;
+                this.sunLight.shadow.camera.near = 4;
+                this.sunLight.shadow.camera.far = 85;
+                const d = 22;
+                this.sunLight.shadow.camera.left = -d;
+                this.sunLight.shadow.camera.right = d;
+                this.sunLight.shadow.camera.top = d;
+                this.sunLight.shadow.camera.bottom = -d;
+                this.sunLight.shadow.bias = -0.0005;
+                this.scene.add(this.sunLight);
+
+                // Subtle cool fill light from snowy peaks
+                const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.28);
+                rimLight.position.set(-20, 14, -18);
+                this.scene.add(rimLight);
+
+                this.envGroup = new THREE.Group();
+                this.scene.add(this.envGroup);
+
+                this.holeGroup = new THREE.Group();
+                this.scene.add(this.holeGroup);
+
+                this.fxGroup = new THREE.Group();
+                this.scene.add(this.fxGroup);
+            }
+
+            getMaterials() {
+                if (this.mats) return this.mats;
+                this.mats = {
+                    turfBright: new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.78, metalness: 0.02, flatShading: true }),
+                    turfStripe: new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.80, metalness: 0.02, flatShading: true }),
+                    meadowGrass: new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.88, flatShading: true }),
+                    woodRail: new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.72, flatShading: true }),
+                    woodDark: new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.80, flatShading: true }),
+                    stoneFoundation: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88, flatShading: true }),
+                    mountainRock: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.90, flatShading: true }),
+                    mountainSlate: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.86, flatShading: true }),
+                    chasmRock: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95, flatShading: true }),
+                    snowCap: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55, metalness: 0.04, flatShading: true }),
+                    pineDark: new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.82, flatShading: true }),
+                    pineMid: new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.80, flatShading: true }),
+                    trunk: new THREE.MeshStandardMaterial({ color: 0x5c2d16, roughness: 0.9, flatShading: true }),
+                    water: new THREE.MeshStandardMaterial({
+                        color: 0x0ea5e9,
+                        emissive: 0x0369a1,
+                        emissiveIntensity: 0.16,
+                        roughness: 0.18,
+                        metalness: 0.12,
+                        transparent: true,
+                        opacity: 0.88,
+                        flatShading: true
+                    }),
+                    glacialIce: new THREE.MeshStandardMaterial({
+                        color: 0x7dd3fc,
+                        emissive: 0x0284c7,
+                        emissiveIntensity: 0.16,
+                        roughness: 0.12,
+                        metalness: 0.15,
+                        transparent: true,
+                        opacity: 0.88,
+                        flatShading: true
+                    }),
+                    snowBunker: new THREE.MeshStandardMaterial({
+                        color: 0xf1f5f9,
+                        roughness: 0.96,
+                        metalness: 0.0,
+                        flatShading: true
+                    }),
+                    windmillBody: new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.72, flatShading: true }),
+                    windmillRoof: new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.62, flatShading: true }),
+                    windmillBlade: new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.52, flatShading: true }),
+                    cupDark: new THREE.MeshBasicMaterial({ color: 0x0f172a }),
+                    cupRim: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35, metalness: 0.3 }),
+                    pinPole: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.4 }),
+                    flagRed: new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.55, side: THREE.DoubleSide, flatShading: true }),
+                    goldFlag: new THREE.MeshStandardMaterial({
+                        color: 0xf59e0b,
+                        emissive: 0xb45309,
+                        emissiveIntensity: 0.22,
+                        roughness: 0.32,
+                        metalness: 0.35,
+                        side: THREE.DoubleSide,
+                        flatShading: true
+                    }),
+                    cloud: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true, transparent: true, opacity: 0.92 })
+                };
+                return this.mats;
+            }
+
+            // ========================================================================
+            // LOW-POLY ALPINE MOUNTAIN SCENERY
+            // ========================================================================
+            buildAlpineEnvironment() {
+                const mats = this.getMaterials();
+
+                // Main rocky summit plateau island supporting the course
+                const plateauGeo = new THREE.CylinderGeometry(24.5, 17.5, 14, 14, 2);
+                const pPos = plateauGeo.attributes.position;
+                for (let i = 0; i < pPos.count; i++) {
+                    const vx = pPos.getX(i);
+                    const vy = pPos.getY(i);
+                    const vz = pPos.getZ(i);
+                    if (vy < 6.5) {
+                        const jitter = 1 + (Math.sin(vx * 0.45 + vz * 0.35) * 0.08);
+                        pPos.setX(i, vx * jitter);
+                        pPos.setZ(i, vz * jitter);
+                    }
+                }
+                plateauGeo.computeVertexNormals();
+                const plateau = new THREE.Mesh(plateauGeo, mats.mountainRock);
+                plateau.position.set(0, -7.6, 0);
+                plateau.receiveShadow = true;
+                this.envGroup.add(plateau);
+
+                // Lush alpine meadow cap (hidden on deep chasm holes 5 & 6 for dramatic cliff drops)
+                const meadowGeo = new THREE.CylinderGeometry(23.8, 24.1, 0.9, 14);
+                this.meadowMesh = new THREE.Mesh(meadowGeo, mats.meadowGrass);
+                this.meadowMesh.position.set(0, -0.95, 0);
+                this.meadowMesh.receiveShadow = true;
+                this.envGroup.add(this.meadowMesh);
+
+                // Ring of distant snow-capped low-poly mountain peaks
+                const mountainRing = [
+                    { angle: 0.18, dist: 54, r: 16, h: 32, seed: 1 },
+                    { angle: 0.72, dist: 62, r: 19, h: 38, seed: 2 },
+                    { angle: 1.28, dist: 50, r: 15, h: 27, seed: 3 },
+                    { angle: 1.85, dist: 58, r: 18, h: 35, seed: 4 },
+                    { angle: 2.42, dist: 64, r: 21, h: 42, seed: 5 },
+                    { angle: 3.02, dist: 56, r: 17, h: 33, seed: 6 },
+                    { angle: 3.58, dist: 60, r: 20, h: 40, seed: 7 },
+                    { angle: 4.18, dist: 52, r: 15, h: 29, seed: 8 },
+                    { angle: 4.78, dist: 63, r: 19, h: 37, seed: 9 },
+                    { angle: 5.45, dist: 57, r: 17, h: 31, seed: 10 },
+                    { angle: 5.95, dist: 66, r: 21, h: 39, seed: 11 }
+                ];
+                mountainRing.forEach(m => {
+                    const peak = this.createSnowMountain(m.r, m.h, 0.42, m.seed);
+                    peak.position.set(Math.cos(m.angle) * m.dist, -12, Math.sin(m.angle) * m.dist);
+                    this.envGroup.add(peak);
+                });
+
+                // Perimeter multi-tiered pine trees & alpine boulders around outer rim (radius > 14.5 so all 6 holes stay clear)
+                const treeSpots = [
+                    [-14.5, -13.5, 1.15, true], [-17.2, -9.2, 0.95, false], [-16.0, -3.5, 1.2, true],
+                    [-17.8, 3.2, 1.0, false], [-15.2, 9.8, 1.15, true], [-12.5, 15.2, 0.9, false],
+                    [14.8, -13.8, 1.2, true], [17.5, -8.0, 1.05, true], [16.8, -1.8, 0.9, false],
+                    [17.2, 5.4, 1.15, true], [15.0, 11.8, 1.0, false], [11.8, 15.6, 1.1, true],
+                    [-8.5, -16.8, 1.25, true], [0.0, -17.8, 1.1, true], [8.8, -16.5, 1.2, true],
+                    [-6.2, 16.8, 0.95, false], [6.8, 16.6, 1.05, true]
+                ];
+                treeSpots.forEach(([tx, tz, scale, snowy]) => {
+                    const tree = this.createPineTree(scale, snowy);
+                    tree.position.set(tx, -0.52, tz);
+                    this.envGroup.add(tree);
+                });
+
+                const boulderSpots = [
+                    [-13.5, -15.2, 0.9, 1], [13.8, -14.8, 1.1, 2], [-18.2, 0.4, 1.0, 3],
+                    [18.2, 1.8, 0.85, 4], [-13.8, 13.8, 0.95, 5], [14.2, 14.0, 1.05, 6]
+                ];
+                boulderSpots.forEach(([bx, bz, s, seed]) => {
+                    const rock = this.createBoulder(s, seed);
+                    rock.position.set(bx, -0.52, bz);
+                    this.envGroup.add(rock);
+                });
+
+                // Drifting puffy low-poly clouds
+                for (let i = 0; i < 8; i++) {
+                    const cloud = this.createCloud();
+                    const angle = (i / 8) * Math.PI * 2;
+                    const dist = 34 + (i % 3) * 11;
+                    cloud.position.set(Math.cos(angle) * dist, 15 + (i % 4) * 2.6, Math.sin(angle) * dist);
+                    cloud.rotation.y = angle + Math.PI / 2;
+                    this.envGroup.add(cloud);
+                    this.clouds.push({ mesh: cloud, angle, dist, speed: 0.015 + (i % 3) * 0.006 });
+                }
+            }
+
+            createSnowMountain(radius, height, snowRatio = 0.42, seed = 1) {
+                const mats = this.getMaterials();
+                const group = new THREE.Group();
+                const segs = 7;
+
+                const rockGeo = new THREE.ConeGeometry(radius, height, segs, 3);
+                const pos = rockGeo.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const py = pos.getY(i);
+                    if (py < height * 0.42) {
+                        const vx = pos.getX(i);
+                        const vz = pos.getZ(i);
+                        const n = 1 + Math.sin(i * 1.7 + seed * 2.3) * 0.11;
+                        pos.setX(i, vx * n);
+                        pos.setZ(i, vz * n);
+                    }
+                }
+                rockGeo.computeVertexNormals();
+                const rockMesh = new THREE.Mesh(rockGeo, seed % 2 === 0 ? mats.mountainRock : mats.mountainSlate);
+                rockMesh.position.y = height * 0.5;
+                rockMesh.receiveShadow = true;
+                group.add(rockMesh);
+
+                // Crisp snow cap crowning the upper peak
+                const capH = height * snowRatio;
+                const capR = radius * snowRatio * 1.04;
+                const capGeo = new THREE.ConeGeometry(capR, capH, segs, 1);
+                const cPos = capGeo.attributes.position;
+                for (let i = 0; i < cPos.count; i++) {
+                    const py = cPos.getY(i);
+                    if (py < 0) {
+                        cPos.setY(i, py + Math.sin(i * 2.1 + seed) * (capH * 0.12));
+                    }
+                }
+                capGeo.computeVertexNormals();
+                const capMesh = new THREE.Mesh(capGeo, mats.snowCap);
+                capMesh.position.y = height - capH * 0.5 + 0.06;
+                group.add(capMesh);
+
+                return group;
+            }
+
+            createPineTree(scale = 1, snowTip = false) {
+                const mats = this.getMaterials();
+                const group = new THREE.Group();
+
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.9, 6), mats.trunk);
+                trunk.position.y = 0.45;
+                trunk.castShadow = true;
+                trunk.receiveShadow = true;
+                group.add(trunk);
+
+                const tiers = [
+                    { r: 1.05, h: 1.35, y: 1.35, mat: mats.pineDark },
+                    { r: 0.84, h: 1.20, y: 2.15, mat: mats.pineMid },
+                    { r: 0.60, h: 1.05, y: 2.85, mat: snowTip ? mats.snowCap : mats.pineMid }
+                ];
+                tiers.forEach(t => {
+                    const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 7), t.mat);
+                    cone.position.y = t.y;
+                    cone.castShadow = true;
+                    cone.receiveShadow = true;
+                    group.add(cone);
+                });
+
+                group.scale.setScalar(scale);
+                return group;
+            }
+
+            createBoulder(scale = 1, seed = 1) {
+                const mats = this.getMaterials();
+                const geo = new THREE.DodecahedronGeometry(0.85, 0);
+                const pos = geo.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    pos.setX(i, pos.getX(i) * (0.88 + Math.sin(i + seed) * 0.14));
+                    pos.setY(i, pos.getY(i) * 0.72);
+                    pos.setZ(i, pos.getZ(i) * (0.88 + Math.cos(i * 1.3 + seed) * 0.14));
+                }
+                geo.computeVertexNormals();
+                const mesh = new THREE.Mesh(geo, mats.stoneFoundation);
+                mesh.scale.setScalar(scale);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                return mesh;
+            }
+
+            createCloud() {
+                const mats = this.getMaterials();
+                const group = new THREE.Group();
+                const puffs = [
+                    [0, 0, 0, 1.5],
+                    [-1.3, -0.2, 0.2, 1.1],
+                    [1.35, -0.15, -0.15, 1.2],
+                    [0.4, 0.45, 0.25, 1.0]
+                ];
+                puffs.forEach(([x, y, z, r]) => {
+                    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mats.cloud);
+                    m.position.set(x, y, z);
+                    m.scale.set(1.2, 0.72, 0.95);
+                    group.add(m);
+                });
+                return group;
+            }
+
+            // ========================================================================
+            // GOLF BALL & 3D SLINGSHOT AIM TRAJECTORY VISUALS
+            // ========================================================================
+            buildBallAndAimVisuals() {
+                // Crisp dimpled-look icosahedron golf ball
+                const ballGeo = new THREE.IcosahedronGeometry(BALL_RADIUS, 2);
+                const ballMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    roughness: 0.24,
+                    metalness: 0.06
+                });
+                this.ballMesh = new THREE.Mesh(ballGeo, ballMat);
+                this.ballMesh.castShadow = true;
+                this.ballMesh.receiveShadow = true;
+                this.scene.add(this.ballMesh);
+
+                // Subtle idle selection halo around the ball so player knows where to drag
+                const ringGeo = new THREE.RingGeometry(BALL_RADIUS * 1.45, BALL_RADIUS * 1.9, 28);
+                ringGeo.rotateX(-Math.PI / 2);
+                this.ballHaloMat = new THREE.MeshBasicMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.55,
+                    side: THREE.DoubleSide
+                });
+                this.ballHalo = new THREE.Mesh(ringGeo, this.ballHaloMat);
+                this.scene.add(this.ballHalo);
+
+                // Dynamic 3D Trajectory Dots + Arrowhead + Pullback Line
+                this.aimGroup = new THREE.Group();
+                this.aimGroup.visible = false;
+                this.scene.add(this.aimGroup);
+
+                this.aimDots = [];
+                const dotCount = 14;
+                for (let i = 0; i < dotCount; i++) {
+                    const dotGeo = new THREE.SphereGeometry(0.075 * (1 - i * 0.042), 10, 10);
+                    const dotMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.95 - i * 0.05 });
+                    const dot = new THREE.Mesh(dotGeo, dotMat);
+                    this.aimGroup.add(dot);
+                    this.aimDots.push(dot);
+                }
+
+                // Direction Arrow Cone at tip of aim line
+                const arrowGeo = new THREE.ConeGeometry(0.18, 0.42, 12);
+                arrowGeo.rotateX(Math.PI / 2);
+                this.aimArrowMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+                this.aimArrow = new THREE.Mesh(arrowGeo, this.aimArrowMat);
+                this.aimGroup.add(this.aimArrow);
+
+                // Slingshot pullback indicator line behind ball
+                const pullGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+                const pullMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
+                this.pullLine = new THREE.Line(pullGeo, pullMat);
+                this.aimGroup.add(this.pullLine);
+            }
+
+            // ========================================================================
+            // COURSE GEOMETRY BUILDERS (ALL 6 HOLES)
+            // ========================================================================
+            clearCurrentHole() {
+                while (this.holeGroup.children.length > 0) {
+                    const child = this.holeGroup.children[0];
+                    this.holeGroup.remove(child);
+                }
+                this.wallSegments = [];
+                this.circlePillars = [];
+                this.pendulums = [];
+                this.turnstile = null;
+                this.windmillGroup = null;
+                this.windmillBladesGroup = null;
+                this.waterMesh = null;
+                this.flagMesh = null;
+                this.pinGroup = null;
+            }
+
+            loadHole(index, doFlyover = true) {
+                this.clearCurrentHole();
+                this.currentHoleIndex = index;
+                this.currentStrokes = 0;
+                this.state = 'IDLE';
+                this.lastSurface = 'turf';
+
+                if (this.meadowMesh) {
+                    this.meadowMesh.visible = (index !== 4 && index !== 5);
+                }
+
+                const hole = HOLES[index];
+
+                if (index === 0) this.buildHole1(hole);
+                else if (index === 1) this.buildHole2(hole);
+                else if (index === 2) this.buildHole3(hole);
+                else if (index === 3) this.buildHole4(hole);
+                else if (index === 4) this.buildHole5(hole);
+                else if (index === 5) this.buildHole6(hole);
+
+                // Add Tee Pad & Recessed Cup + Fluttering Flag (Golden Summit Flag on Hole 6!)
+                this.buildTeePad(hole.tee.x, hole.tee.z, hole.getHeight(hole.tee.x, hole.tee.z));
+                this.buildCupAndFlag(hole.cup.x, hole.cup.z, hole.getHeight(hole.cup.x, hole.cup.z), index === 5);
+
+                // Place Ball on Tee
+                const teeY = hole.getHeight(hole.tee.x, hole.tee.z) + BALL_RADIUS;
+                this.ballPos.set(hole.tee.x, teeY, hole.tee.z);
+                this.lastSafePos.copy(this.ballPos);
+                this.ballVel.set(0, 0, 0);
+                this.ballMesh.position.copy(this.ballPos);
+                this.ballMesh.scale.setScalar(1);
+                this.ballMesh.visible = true;
+
+                // Camera setup + smooth scenic flyover
+                this.overviewMode = false;
+                document.getElementById('camera-label').textContent = 'Overview';
+                this.camSpherical = { theta: 0, phi: 0.96, radius: 9.2 };
+                this.camDesiredTarget.set(this.ballPos.x, this.ballPos.y + 0.25, this.ballPos.z - 1.4);
+                this.camTarget.copy(this.camDesiredTarget);
+
+                if (doFlyover) {
+                    this.flyoverTimer = this.flyoverDuration;
+                    this.flyoverStartPos.set(...hole.overviewCam.pos);
+                }
+
+                this.updateSurfaceBadge('turf');
+                this.updateHUD();
+            }
+
+            createSlopedSlabGeometry(xMin, xMax, z0, z1, y0, y1, thickness) {
+                const geo = new THREE.BoxGeometry(xMax - xMin, thickness, Math.abs(z1 - z0));
+                const pos = geo.attributes.position;
+                const centerX = (xMin + xMax) * 0.5;
+                const centerZ = (z0 + z1) * 0.5;
+                for (let i = 0; i < pos.count; i++) {
+                    const lx = pos.getX(i);
+                    const ly = pos.getY(i);
+                    const lz = pos.getZ(i);
+                    const worldZ = centerZ + lz;
+                    const tZ = (worldZ - z0) / (z1 - z0);
+                    const surfY = y0 + (y1 - y0) * tZ;
+                    const worldY = surfY + (ly > 0 ? 0 : -thickness);
+                    pos.setXYZ(i, centerX + lx, worldY, worldZ);
+                }
+                geo.computeVertexNormals();
+                return geo;
+            }
+
+            createSlopedSlabGeometryX(x0, x1, zMin, zMax, y0, y1, thickness) {
+                const geo = new THREE.BoxGeometry(Math.abs(x1 - x0), thickness, zMax - zMin);
+                const pos = geo.attributes.position;
+                const centerX = (x0 + x1) * 0.5;
+                const centerZ = (zMin + zMax) * 0.5;
+                for (let i = 0; i < pos.count; i++) {
+                    const lx = pos.getX(i);
+                    const ly = pos.getY(i);
+                    const lz = pos.getZ(i);
+                    const worldX = centerX + lx;
+                    const tX = (worldX - x0) / (x1 - x0);
+                    const surfY = y0 + (y1 - y0) * tX;
+                    const worldY = surfY + (ly > 0 ? 0 : -thickness);
+                    pos.setXYZ(i, worldX, worldY, centerZ + lz);
+                }
+                geo.computeVertexNormals();
+                return geo;
+            }
+
+            buildProfiledFairway(xMin, xMax, zStart, zEnd, zSteps, hole, stripeMod = 2, foundationBottomY = -0.62) {
+                const mats = this.getMaterials();
+                const dz = (zEnd - zStart) / zSteps;
+                for (let i = 0; i < zSteps; i++) {
+                    const z0 = zStart + i * dz;
+                    const z1 = z0 + dz;
+                    const zMid = (z0 + z1) * 0.5;
+                    const xSample = (xMin + xMax) * 0.5;
+                    const y0 = hole.getHeight(xSample, z0);
+                    const y1 = hole.getHeight(xSample, z1);
+
+                    const nearCup = Math.abs(zMid - hole.cup.z) < 0.7 && (xMin < hole.cup.x && xMax > hole.cup.x);
+                    const turfMat = (Math.floor(i / stripeMod) % 2 === 0) ? mats.turfBright : mats.turfStripe;
+
+                    if (!nearCup) {
+                        const geo = this.createSlopedSlabGeometry(xMin, xMax, z0, z1, y0, y1, 0.08);
+                        const m = new THREE.Mesh(geo, turfMat);
+                        m.receiveShadow = true;
+                        this.holeGroup.add(m);
+                    } else {
+                        const cx = hole.cup.x, cz = hole.cup.z, r = CUP_RADIUS * 0.92;
+                        if (cx - r > xMin) {
+                            const gL = this.createSlopedSlabGeometry(xMin, cx - r, z0, z1, y0, y1, 0.08);
+                            const mL = new THREE.Mesh(gL, turfMat);
+                            mL.receiveShadow = true;
+                            this.holeGroup.add(mL);
+                        }
+                        if (xMax > cx + r) {
+                            const gR = this.createSlopedSlabGeometry(cx + r, xMax, z0, z1, y0, y1, 0.08);
+                            const mR = new THREE.Mesh(gR, turfMat);
+                            mR.receiveShadow = true;
+                            this.holeGroup.add(mR);
+                        }
+                        if (z0 < cz - r && z1 > cz - r) {
+                            const ym = hole.getHeight(cx, cz - r);
+                            const gF = this.createSlopedSlabGeometry(cx - r, cx + r, z0, cz - r, y0, ym, 0.08);
+                            const mF = new THREE.Mesh(gF, turfMat);
+                            mF.receiveShadow = true;
+                            this.holeGroup.add(mF);
+                        }
+                        if (z1 > cz + r && z0 < cz + r) {
+                            const ym = hole.getHeight(cx, cz + r);
+                            const gB = this.createSlopedSlabGeometry(cx - r, cx + r, cz + r, z1, ym, y1, 0.08);
+                            const mB = new THREE.Mesh(gB, turfMat);
+                            mB.receiveShadow = true;
+                            this.holeGroup.add(mB);
+                        }
+                        const collarGeo = new THREE.RingGeometry(CUP_RADIUS * 0.98, CUP_RADIUS * 1.48, 24);
+                        collarGeo.rotateX(-Math.PI / 2);
+                        const collar = new THREE.Mesh(collarGeo, turfMat);
+                        collar.position.set(cx, hole.getHeight(cx, cz) + 0.003, cz);
+                        collar.receiveShadow = true;
+                        this.holeGroup.add(collar);
+                    }
+
+                    const skirtH = Math.max(0.25, Math.max(y0, y1) - foundationBottomY);
+                    const skirtGeo = this.createSlopedSlabGeometry(xMin - 0.14, xMax + 0.14, z0, z1, y0 - 0.02, y1 - 0.02, skirtH);
+                    const skirt = new THREE.Mesh(skirtGeo, mats.stoneFoundation);
+                    skirt.receiveShadow = true;
+                    skirt.castShadow = true;
+                    this.holeGroup.add(skirt);
+                }
+            }
+
+            buildProfiledFairwayX(xStart, xEnd, zMin, zMax, xSteps, hole, stripeMod = 2, foundationBottomY = -0.62) {
+                const mats = this.getMaterials();
+                const dx = (xEnd - xStart) / xSteps;
+                for (let i = 0; i < xSteps; i++) {
+                    const x0 = xStart + i * dx;
+                    const x1 = x0 + dx;
+                    const xMid = (x0 + x1) * 0.5;
+                    const zMid = (zMin + zMax) * 0.5;
+                    const y0 = hole.getHeight(x0, zMid);
+                    const y1 = hole.getHeight(x1, zMid);
+
+                    const nearCup = Math.abs(xMid - hole.cup.x) < 0.7 && (zMin < hole.cup.z && zMax > hole.cup.z);
+                    const turfMat = (Math.floor(i / stripeMod) % 2 === 0) ? mats.turfBright : mats.turfStripe;
+
+                    if (!nearCup) {
+                        const geo = this.createSlopedSlabGeometryX(x0, x1, zMin, zMax, y0, y1, 0.08);
+                        const m = new THREE.Mesh(geo, turfMat);
+                        m.receiveShadow = true;
+                        this.holeGroup.add(m);
+                    } else {
+                        const cx = hole.cup.x, cz = hole.cup.z, r = CUP_RADIUS * 0.92;
+                        if (cz - r > zMin) {
+                            const g1 = this.createSlopedSlabGeometryX(x0, x1, zMin, cz - r, y0, y1, 0.08);
+                            const m1 = new THREE.Mesh(g1, turfMat);
+                            m1.receiveShadow = true;
+                            this.holeGroup.add(m1);
+                        }
+                        if (zMax > cz + r) {
+                            const g2 = this.createSlopedSlabGeometryX(x0, x1, cz + r, zMax, y0, y1, 0.08);
+                            const m2 = new THREE.Mesh(g2, turfMat);
+                            m2.receiveShadow = true;
+                            this.holeGroup.add(m2);
+                        }
+                        if (x0 < cx - r && x1 > cx - r) {
+                            const ym = hole.getHeight(cx - r, cz);
+                            const g3 = this.createSlopedSlabGeometryX(x0, cx - r, cz - r, cz + r, y0, ym, 0.08);
+                            const m3 = new THREE.Mesh(g3, turfMat);
+                            m3.receiveShadow = true;
+                            this.holeGroup.add(m3);
+                        }
+                        if (x1 > cx + r && x0 < cx + r) {
+                            const ym = hole.getHeight(cx + r, cz);
+                            const g4 = this.createSlopedSlabGeometryX(cx + r, x1, cz - r, cz + r, ym, y1, 0.08);
+                            const m4 = new THREE.Mesh(g4, turfMat);
+                            m4.receiveShadow = true;
+                            this.holeGroup.add(m4);
+                        }
+                        const collarGeo = new THREE.RingGeometry(CUP_RADIUS * 0.98, CUP_RADIUS * 1.48, 24);
+                        collarGeo.rotateX(-Math.PI / 2);
+                        const collar = new THREE.Mesh(collarGeo, turfMat);
+                        collar.position.set(cx, hole.getHeight(cx, cz) + 0.003, cz);
+                        collar.receiveShadow = true;
+                        this.holeGroup.add(collar);
+                    }
+
+                    const skirtH = Math.max(0.25, Math.max(y0, y1) - foundationBottomY);
+                    const skirtGeo = this.createSlopedSlabGeometryX(x0, x1, zMin - 0.14, zMax + 0.14, y0 - 0.02, y1 - 0.02, skirtH);
+                    const skirt = new THREE.Mesh(skirtGeo, mats.stoneFoundation);
+                    skirt.receiveShadow = true;
+                    skirt.castShadow = true;
+                    this.holeGroup.add(skirt);
+                }
+            }
+
+            // Build contoured timber side rail + register 2D physics wall segment
+            addTimberRail(ax, az, bx, bz, hole, height = 0.34, thickness = 0.20, restitution = 0.80) {
+                const mats = this.getMaterials();
+                const totalLen = Math.hypot(bx - ax, bz - az);
+                const subCount = Math.max(1, Math.ceil(totalLen / 1.4));
+
+                for (let i = 0; i < subCount; i++) {
+                    const t0 = i / subCount;
+                    const t1 = (i + 1) / subCount;
+                    const x0 = ax + (bx - ax) * t0;
+                    const z0 = az + (bz - az) * t0;
+                    const x1 = ax + (bx - ax) * t1;
+                    const z1 = az + (bz - az) * t1;
+                    const y0 = hole.getHeight(x0, z0);
+                    const y1 = hole.getHeight(x1, z1);
+
+                    const segLen = Math.hypot(x1 - x0, z1 - z0);
+                    const dy = y1 - y0;
+                    const len3D = Math.hypot(segLen, dy);
+
+                    const geo = new THREE.BoxGeometry(thickness, height, len3D + 0.03);
+                    const mesh = new THREE.Mesh(geo, mats.woodRail);
+                    mesh.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5 + height * 0.5 - 0.02, (z0 + z1) * 0.5);
+
+                    const yaw = Math.atan2(x1 - x0, z1 - z0);
+                    const pitch = -Math.atan2(dy, segLen);
+                    mesh.rotation.order = 'YXZ';
+                    mesh.rotation.y = yaw;
+                    mesh.rotation.x = pitch;
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    this.holeGroup.add(mesh);
+                }
+
+                // End-cap timber posts
+                [[ax, az], [bx, bz]].forEach(([px, pz]) => {
+                    const py = hole.getHeight(px, pz);
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(thickness * 1.24, height + 0.08, thickness * 1.24), mats.woodDark);
+                    post.position.set(px, py + (height + 0.08) * 0.5 - 0.02, pz);
+                    post.castShadow = true;
+                    post.receiveShadow = true;
+                    this.holeGroup.add(post);
+                });
+
+                this.wallSegments.push({
+                    ax, az, bx, bz,
+                    radius: thickness * 0.5,
+                    restitution
+                });
+            }
+
+            addRockPillar(x, z, radius, height, hole, seed = 1) {
+                const mats = this.getMaterials();
+                const baseY = hole.getHeight(x, z);
+                const geo = new THREE.ConeGeometry(radius * 1.04, height, 7, 2);
+                const pos = geo.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const py = pos.getY(i);
+                    if (py < height * 0.35) {
+                        pos.setX(i, pos.getX(i) * (0.94 + Math.sin(i + seed) * 0.08));
+                        pos.setZ(i, pos.getZ(i) * (0.94 + Math.cos(i - seed) * 0.08));
+                    }
+                }
+                geo.computeVertexNormals();
+                const rock = new THREE.Mesh(geo, mats.mountainSlate);
+                rock.position.set(x, baseY + height * 0.5 - 0.05, z);
+                rock.castShadow = true;
+                rock.receiveShadow = true;
+                this.holeGroup.add(rock);
+
+                if (height > 1.15) {
+                    const cap = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.52, height * 0.42, 7), mats.snowCap);
+                    cap.position.set(x, baseY + height * 0.79 - 0.04, z);
+                    this.holeGroup.add(cap);
+                }
+
+                this.circlePillars.push({ x, z, r: radius, restitution: 0.82, matType: 'rock' });
+            }
+
+            addIcePatchMesh(xMin, xMax, zMin, zMax, hole) {
+                const mats = this.getMaterials();
+                const w = xMax - xMin;
+                const d = zMax - zMin;
+                const segZ = Math.max(2, Math.ceil(d / 0.8));
+                const geo = new THREE.PlaneGeometry(w, d, 4, segZ);
+                geo.rotateX(-Math.PI / 2);
+                const pos = geo.attributes.position;
+                const cx = (xMin + xMax) * 0.5;
+                const cz = (zMin + zMax) * 0.5;
+                for (let i = 0; i < pos.count; i++) {
+                    const wx = cx + pos.getX(i);
+                    const wz = cz + pos.getZ(i);
+                    pos.setXYZ(i, wx, hole.getHeight(wx, wz) + 0.015, wz);
+                }
+                geo.computeVertexNormals();
+                const iceMesh = new THREE.Mesh(geo, mats.glacialIce);
+                iceMesh.receiveShadow = true;
+                this.holeGroup.add(iceMesh);
+            }
+
+            addSnowBunkerMesh(xMin, xMax, zMin, zMax, hole) {
+                const mats = this.getMaterials();
+                const w = xMax - xMin;
+                const d = zMax - zMin;
+                const geo = new THREE.BoxGeometry(w, 0.06, d, 5, 1, 5);
+                const pos = geo.attributes.position;
+                const cx = (xMin + xMax) * 0.5;
+                const cz = (zMin + zMax) * 0.5;
+                for (let i = 0; i < pos.count; i++) {
+                    const wx = cx + pos.getX(i);
+                    const ly = pos.getY(i);
+                    const wz = cz + pos.getZ(i);
+                    const edgeFactor = 1 - Math.max(Math.abs(wx - cx) / (w * 0.5), Math.abs(wz - cz) / (d * 0.5));
+                    const mound = ly > 0 ? Math.sin(wx * 3 + wz * 3) * 0.016 * edgeFactor : -0.04;
+                    pos.setXYZ(i, wx, hole.getHeight(wx, wz) + 0.019 + mound, wz);
+                }
+                geo.computeVertexNormals();
+                const bunker = new THREE.Mesh(geo, mats.snowBunker);
+                bunker.receiveShadow = true;
+                this.holeGroup.add(bunker);
+            }
+
+            buildTeePad(tx, tz, ty) {
+                const mats = this.getMaterials();
+                const padGeo = new THREE.CylinderGeometry(0.55, 0.6, 0.03, 16);
+                const padMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.7, flatShading: true });
+                const pad = new THREE.Mesh(padGeo, padMat);
+                pad.position.set(tx, ty + 0.005, tz);
+                pad.receiveShadow = true;
+                this.holeGroup.add(pad);
+
+                [-0.45, 0.45].forEach(offsetX => {
+                    const marker = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), mats.snowCap);
+                    marker.position.set(tx + offsetX, ty + 0.07, tz);
+                    marker.castShadow = true;
+                    this.holeGroup.add(marker);
+                });
+            }
+
+            buildCupAndFlag(cx, cz, cy, isGoldenSummit = false) {
+                const mats = this.getMaterials();
+
+                const liner = new THREE.Mesh(new THREE.CylinderGeometry(CUP_RADIUS * 0.96, CUP_RADIUS * 0.96, 0.55, 24), mats.cupDark);
+                liner.position.set(cx, cy - 0.28, cz);
+                this.holeGroup.add(liner);
+
+                const rimGeo = new THREE.TorusGeometry(CUP_RADIUS * 0.98, 0.025, 10, 28);
+                rimGeo.rotateX(Math.PI / 2);
+                const rim = new THREE.Mesh(rimGeo, mats.cupRim);
+                rim.position.set(cx, cy - 0.005, cz);
+                this.holeGroup.add(rim);
+
+                this.pinGroup = new THREE.Group();
+                this.pinGroup.position.set(cx, cy, cz);
+                this.holeGroup.add(this.pinGroup);
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 2.35, 10), mats.pinPole);
+                pole.position.y = 1.05;
+                pole.castShadow = true;
+                this.pinGroup.add(pole);
+
+                const finial = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), mats.windmillBlade);
+                finial.position.y = 2.24;
+                this.pinGroup.add(finial);
+
+                const flagGeo = new THREE.BufferGeometry();
+                const verts = new Float32Array([
+                    0, 0.24, 0,
+                    0, -0.24, 0,
+                    0.85, 0.0, 0.06
+                ]);
+                flagGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+                flagGeo.computeVertexNormals();
+                this.flagMesh = new THREE.Mesh(flagGeo, isGoldenSummit ? mats.goldFlag : mats.flagRed);
+                this.flagMesh.position.set(0.02, 1.92, 0);
+                this.flagMesh.castShadow = true;
+                this.pinGroup.add(this.flagMesh);
+            }
+
+            // ========================================================================
+            // HOLE 1: "Alpine Meadow" (Par 2) — Straight fairway, gentle uphill slope
+            // ========================================================================
+            buildHole1(hole) {
+                this.buildProfiledFairway(-2.35, 2.35, -10.5, 10.2, 28, hole, 2);
+
+                this.addTimberRail(-2.35, 10.2, 2.35, 10.2, hole);
+                this.addTimberRail(-2.35, 10.2, -2.35, -10.5, hole);
+                this.addTimberRail(2.35, -10.5, 2.35, 10.2, hole);
+                this.addTimberRail(-2.35, -10.5, 2.35, -10.5, hole);
+
+                // Chamfered wooden corner bank boards at the green
+                this.addTimberRail(-2.35, -9.1, -1.0, -10.5, hole, 0.34, 0.20, 0.84);
+                this.addTimberRail(1.0, -10.5, 2.35, -9.1, hole, 0.34, 0.20, 0.84);
+
+                // Scenic wildflowers / shrubs outside the rails
+                [[-3.6, 4.0, 0.7], [3.7, -2.5, 0.8], [-3.8, -7.2, 0.75]].forEach(([rx, rz, sc], idx) => {
+                    const b = this.createBoulder(sc, idx + 3);
+                    b.position.set(rx, -0.45, rz);
+                    this.holeGroup.add(b);
+                });
+            }
+
+            // ========================================================================
+            // HOLE 2: "Timber Crossing" (Par 3) — Arched bridge over animated stream
+            // ========================================================================
+            buildHole2(hole) {
+                const mats = this.getMaterials();
+
+                // South Tee Fairway Island & North Green Island
+                this.buildProfiledFairway(-2.65, 2.65, 3.2, 11.2, 12, hole, 2);
+                this.buildProfiledFairway(-2.65, 2.65, -11.2, -3.2, 12, hole, 2);
+
+                // Recessed rocky stream bed channel cutting across the meadow
+                const bedGeo = new THREE.BoxGeometry(32, 0.4, 6.5);
+                const bed = new THREE.Mesh(bedGeo, mats.mountainRock);
+                bed.position.set(0, -1.05, 0);
+                bed.receiveShadow = true;
+                this.holeGroup.add(bed);
+
+                // Animated Low-Poly Mountain Stream Mesh
+                const waterGeo = new THREE.PlaneGeometry(31, 6.2, 28, 8);
+                waterGeo.rotateX(-Math.PI / 2);
+                this.waterMesh = new THREE.Mesh(waterGeo, mats.water);
+                this.waterMesh.position.set(0, -0.42, 0);
+                this.waterMesh.receiveShadow = true;
+                this.holeGroup.add(this.waterMesh);
+
+                // Decorative river rocks in stream
+                [[-4.5, -1.1, 0.65], [-6.8, 1.3, 0.8], [4.2, 0.9, 0.7], [7.1, -1.4, 0.85], [-3.1, 1.6, 0.5]].forEach(([rx, rz, s], idx) => {
+                    const r = this.createBoulder(s, idx + 10);
+                    r.position.set(rx, -0.52, rz);
+                    this.holeGroup.add(r);
+                });
+
+                // Arched Wooden Plank Bridge spanning z = -3.25 .. 3.25
+                const plankCount = 15;
+                const bzStart = -3.2, bzEnd = 3.2;
+                const bdz = (bzEnd - bzStart) / plankCount;
+                for (let i = 0; i < plankCount; i++) {
+                    const pz = bzStart + (i + 0.5) * bdz;
+                    const py = hole.getHeight(0, pz);
+                    const slope = hole.getSlope(0, pz);
+                    const plankGeo = new THREE.BoxGeometry(2.18, 0.13, bdz * 0.86);
+                    const plank = new THREE.Mesh(plankGeo, i % 2 === 0 ? mats.woodRail : mats.woodDark);
+                    plank.position.set(0, py - 0.04, pz);
+                    plank.rotation.x = Math.atan(slope.dhdz);
+                    plank.castShadow = true;
+                    plank.receiveShadow = true;
+                    this.holeGroup.add(plank);
+                }
+
+                // Bridge timber side curbs + decorative rope posts
+                this.addTimberRail(-1.08, 3.25, -1.08, -3.25, hole, 0.22, 0.16, 0.76);
+                this.addTimberRail(1.08, -3.25, 1.08, 3.25, hole, 0.22, 0.16, 0.76);
+
+                // Tee Island Rails (leaving center bridge mouth open; outer water banks have slight gap hazard if missed wide)
+                this.addTimberRail(-2.65, 11.2, 2.65, 11.2, hole);
+                this.addTimberRail(-2.65, 11.2, -2.65, 3.2, hole);
+                this.addTimberRail(2.65, 3.2, 2.65, 11.2, hole);
+                // Short funnel lips leaving exposed stream banks so wild shots can splash!
+                this.addTimberRail(-2.65, 3.2, -2.05, 3.2, hole);
+                this.addTimberRail(2.05, 3.2, 2.65, 3.2, hole);
+
+                // North Green Island Rails
+                this.addTimberRail(-2.65, -3.2, -2.05, -3.2, hole);
+                this.addTimberRail(2.05, -3.2, 2.65, -3.2, hole);
+                this.addTimberRail(-2.65, -3.2, -2.65, -11.2, hole);
+                this.addTimberRail(2.65, -11.2, 2.65, -3.2, hole);
+                this.addTimberRail(-2.65, -11.2, 2.65, -11.2, hole);
+                this.addTimberRail(-2.65, -9.8, -1.25, -11.2, hole, 0.34, 0.20, 0.84);
+                this.addTimberRail(1.25, -11.2, 2.65, -9.8, hole, 0.34, 0.20, 0.84);
+            }
+
+            // ========================================================================
+            // HOLE 3: "Windmill Ridge" (Par 3) — Timing shots through rotating blades
+            // ========================================================================
+            buildHole3(hole) {
+                this.buildProfiledFairway(-2.75, 2.75, -11.4, 11.4, 30, hole, 2);
+
+                this.addTimberRail(-2.75, 11.4, 2.75, 11.4, hole);
+                this.addTimberRail(-2.75, 11.4, -2.75, -11.4, hole);
+                this.addTimberRail(2.75, -11.4, 2.75, 11.4, hole);
+                this.addTimberRail(-2.75, -11.4, 2.75, -11.4, hole);
+
+                // Angled outer bumpers funneling toward the windmill or allowing bank shots
+                this.addTimberRail(-2.75, 1.4, -1.55, 0.2, hole, 0.36, 0.20, 0.85);
+                this.addTimberRail(1.55, 0.2, 2.75, 1.4, hole, 0.36, 0.20, 0.85);
+
+                // Chamfered green back corners
+                this.addTimberRail(-2.75, -9.9, -1.25, -11.4, hole, 0.34, 0.20, 0.84);
+                this.addTimberRail(1.25, -11.4, 2.75, -9.9, hole, 0.34, 0.20, 0.84);
+
+                this.buildAlpineWindmill(0, -0.6, hole);
+            }
+
+            buildAlpineWindmill(wx, wz, hole) {
+                const mats = this.getMaterials();
+                const baseY = hole.getHeight(wx, wz);
+
+                this.windmillGroup = new THREE.Group();
+                this.windmillGroup.position.set(wx, baseY, wz);
+                this.holeGroup.add(this.windmillGroup);
+
+                // Left & Right Tower Piers flanking central tunnel (tunnel opening x in [-0.62 .. +0.62])
+                const pierW = 0.96, pierH = 1.55, pierD = 1.55;
+                [-1.10, 1.10].forEach(px => {
+                    const pier = new THREE.Mesh(new THREE.BoxGeometry(pierW, pierH, pierD), mats.windmillBody);
+                    pier.position.set(px, pierH * 0.5, 0);
+                    pier.castShadow = true;
+                    pier.receiveShadow = true;
+                    this.windmillGroup.add(pier);
+
+                    // Register solid box walls for each windmill pier
+                    const x0 = wx + px - pierW * 0.5;
+                    const x1 = wx + px + pierW * 0.5;
+                    const z0 = wz - pierD * 0.5;
+                    const z1 = wz + pierD * 0.5;
+                    this.wallSegments.push({ ax: x0, az: z1, bx: x1, bz: z1, radius: 0.06, restitution: 0.78 });
+                    this.wallSegments.push({ ax: x0, az: z0, bx: x1, bz: z0, radius: 0.06, restitution: 0.78 });
+                    this.wallSegments.push({ ax: x0, az: z0, bx: x0, bz: z1, radius: 0.06, restitution: 0.78 });
+                    this.wallSegments.push({ ax: x1, az: z0, bx: x1, bz: z1, radius: 0.06, restitution: 0.78 });
+                });
+
+                // Upper Chalet Windmill Tower Body above tunnel
+                const upperTower = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.52, 2.45, 8), mats.windmillBody);
+                upperTower.position.set(0, 2.35, 0);
+                upperTower.castShadow = true;
+                upperTower.receiveShadow = true;
+                this.windmillGroup.add(upperTower);
+
+                // Conical Red Alpine Roof
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(1.38, 1.35, 8), mats.windmillRoof);
+                roof.position.set(0, 4.18, 0);
+                roof.castShadow = true;
+                this.windmillGroup.add(roof);
+
+                // Timber trim beams
+                const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, 1.65), mats.woodDark);
+                lintel.position.set(0, 1.22, 0);
+                lintel.castShadow = true;
+                this.windmillGroup.add(lintel);
+
+                // Rotating 4-Blade Golden Sails Assembly mounted on south face (z = +0.90)
+                const hubY = 2.08;
+                const hubZ = 0.90;
+                const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.36, 12), mats.woodDark);
+                hub.rotation.x = Math.PI / 2;
+                hub.position.set(0, hubY, hubZ);
+                this.windmillGroup.add(hub);
+
+                this.windmillBladesGroup = new THREE.Group();
+                this.windmillBladesGroup.position.set(0, hubY, hubZ + 0.08);
+                this.windmillGroup.add(this.windmillBladesGroup);
+
+                // Blade tip sweeps down to y = 2.08 - 1.98 = 0.10 above turf to block mistimed shots!
+                const bladeLength = 1.98;
+                for (let i = 0; i < 4; i++) {
+                    const arm = new THREE.Group();
+                    arm.rotation.z = (i * Math.PI) / 2;
+
+                    const spar = new THREE.Mesh(new THREE.BoxGeometry(0.11, bladeLength, 0.09), mats.woodDark);
+                    spar.position.set(0, -bladeLength * 0.5, 0);
+                    spar.castShadow = true;
+                    arm.add(spar);
+
+                    const sail = new THREE.Mesh(new THREE.BoxGeometry(0.44, bladeLength * 0.74, 0.06), mats.windmillBlade);
+                    sail.position.set(0.14, -bladeLength * 0.61, 0.02);
+                    sail.castShadow = true;
+                    arm.add(sail);
+
+                    this.windmillBladesGroup.add(arm);
+                }
+
+                this.windmillMeta = {
+                    wx, wz, baseY,
+                    hubY: baseY + hubY,
+                    bladeZ: wz + hubZ + 0.08,
+                    bladeLength,
+                    bladeHalfWidth: 0.28
+                };
+            }
+
+            // ========================================================================
+            // HOLE 4: "Glacial Dogleg" (Par 4, Hard)
+            // ========================================================================
+            buildHole4(hole) {
+                this.buildProfiledFairway(-6.6, -1.8, -4.0, 11.0, 22, hole, 2);
+                this.buildProfiledFairwayX(-6.6, 9.2, -9.2, -4.0, 26, hole, 2);
+
+                // Slick Glacial Ice Sheet on north turn & Snow Bunker on inner dogleg apex
+                this.addIcePatchMesh(-6.45, 0.55, -8.85, -1.2, hole);
+                this.addSnowBunkerMesh(-1.95, 1.45, -5.25, -3.95, hole);
+
+                // Towering Snow-Dusted Rock Spire at inner dogleg corner
+                const spire = this.createSnowMountain(2.3, 6.2, 0.48, 4);
+                spire.position.set(0.6, -0.6, -1.3);
+                this.holeGroup.add(spire);
+                [[-1.1, 1.2, 0.85], [1.9, -2.4, 0.75], [0.2, 1.8, 0.65]].forEach(([bx, bz, s], idx) => {
+                    const b = this.createBoulder(s, idx + 9);
+                    b.position.set(bx, -0.45, bz);
+                    this.holeGroup.add(b);
+                });
+
+                // Perimeter Timber Rails + 45° Bank Board + Unguarded Cliff Gap on Ice Sheet!
+                this.addTimberRail(-6.6, 11.0, -1.8, 11.0, hole);
+                this.addTimberRail(-6.6, 11.0, -6.6, -9.2, hole);
+                this.addTimberRail(-1.8, 11.0, -1.8, -4.0, hole);
+
+                // 45-degree bank board at outer northwest corner
+                this.addTimberRail(-6.6, -6.5, -3.9, -9.2, hole, 0.38, 0.24, 0.88);
+                this.addTimberRail(-6.6, -9.2, -3.4, -9.2, hole);
+                // Unguarded cliff gap from x = -3.4 to -0.3 along z = -9.2!
+                this.addTimberRail(-0.3, -9.2, 9.2, -9.2, hole);
+                this.addTimberRail(9.2, -9.2, 9.2, -4.0, hole);
+                this.addTimberRail(-1.8, -4.0, 9.2, -4.0, hole);
+
+                this.addTimberRail(7.7, -9.2, 9.2, -7.7, hole, 0.36, 0.22, 0.84);
+                this.addRockPillar(3.6, -7.4, 0.46, 1.05, hole, 2);
+            }
+
+            // ========================================================================
+            // HOLE 5: "Ravine Pendulums" (Par 4, Harder)
+            // ========================================================================
+            buildHole5(hole) {
+                const mats = this.getMaterials();
+
+                const chasmFloor = new THREE.Mesh(new THREE.BoxGeometry(36, 0.6, 16), mats.chasmRock);
+                chasmFloor.position.set(0, -6.8, 0.3);
+                this.holeGroup.add(chasmFloor);
+
+                [-8.8, 9.4].forEach(cz => {
+                    const cliff = new THREE.Mesh(new THREE.BoxGeometry(22, 6.5, 6.2), mats.mountainRock);
+                    cliff.position.set(0, -3.6, cz);
+                    cliff.receiveShadow = true;
+                    this.holeGroup.add(cliff);
+                });
+
+                this.buildProfiledFairway(-2.55, 2.55, 6.0, 12.2, 10, hole, 2);
+                this.buildProfiledFairway(-1.55, 1.55, -5.4, 6.0, 20, hole, 2);
+                this.buildProfiledFairway(-2.65, 2.65, -12.2, -5.4, 12, hole, 2);
+
+                // Tee Island Rails
+                this.addTimberRail(-2.55, 12.2, 2.55, 12.2, hole);
+                this.addTimberRail(-2.55, 12.2, -2.55, 6.0, hole);
+                this.addTimberRail(2.55, 6.0, 2.55, 12.2, hole);
+                this.addTimberRail(-2.55, 6.0, -1.55, 6.0, hole);
+                this.addTimberRail(1.55, 6.0, 2.55, 6.0, hole);
+
+                // Short center curbs only — leaving exposed guardless chasm drop-offs!
+                this.addTimberRail(-1.55, 1.1, -1.55, -0.5, hole, 0.24, 0.16, 0.75);
+                this.addTimberRail(1.55, -0.5, 1.55, 1.1, hole, 0.24, 0.16, 0.75);
+
+                // North Crowned Green Rails
+                this.addTimberRail(-2.65, -5.4, -1.55, -5.4, hole);
+                this.addTimberRail(1.55, -5.4, 2.65, -5.4, hole);
+                this.addTimberRail(-2.65, -5.4, -2.65, -12.2, hole);
+                this.addTimberRail(2.65, -12.2, 2.65, -5.4, hole);
+                this.addTimberRail(-2.65, -12.2, 2.65, -12.2, hole);
+                this.addTimberRail(-2.65, -10.8, -1.25, -12.2, hole, 0.34, 0.2, 0.84);
+                this.addTimberRail(1.25, -12.2, 2.65, -10.8, hole, 0.34, 0.2, 0.84);
+
+                // Twin Rock Chicane Pillars before green
+                this.addRockPillar(-0.88, -6.3, 0.38, 0.95, hole, 5);
+                this.addRockPillar(0.88, -6.3, 0.38, 0.95, hole, 8);
+
+                // Two Counter-Timed Swinging Timber Log Pendulums
+                this.buildSwingingPendulum(3.0, 0, hole, 2.15, 0.56);
+                this.buildSwingingPendulum(-2.2, Math.PI, hole, 2.15, 0.56);
+            }
+
+            buildSwingingPendulum(zPos, phaseOffset, hole, speed = 2.1, maxAngle = 0.55) {
+                const mats = this.getMaterials();
+                const groundY = hole.getHeight(0, zPos);
+                const pivotHeight = 3.25;
+                const armLen = 2.95;
+
+                const frameGroup = new THREE.Group();
+                frameGroup.position.set(0, groundY, zPos);
+                this.holeGroup.add(frameGroup);
+
+                [-1.72, 1.72].forEach(px => {
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, pivotHeight + 0.6, 0.24), mats.woodDark);
+                    post.position.set(px, (pivotHeight + 0.2) * 0.5 - 0.2, 0);
+                    post.castShadow = true;
+                    frameGroup.add(post);
+                });
+
+                const crossbar = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.26, 0.30), mats.woodRail);
+                crossbar.position.set(0, pivotHeight + 0.05, 0);
+                crossbar.castShadow = true;
+                frameGroup.add(crossbar);
+
+                const pivotGroup = new THREE.Group();
+                pivotGroup.position.set(0, pivotHeight, 0);
+                frameGroup.add(pivotGroup);
+
+                const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, armLen, 8), mats.pinPole);
+                rod.position.set(0, -armLen * 0.5, 0);
+                rod.castShadow = true;
+                pivotGroup.add(rod);
+
+                const logRadius = 0.28;
+                const logWidth = 1.18;
+                const logGeo = new THREE.CylinderGeometry(logRadius, logRadius, logWidth, 12);
+                logGeo.rotateZ(Math.PI / 2);
+                const logMesh = new THREE.Mesh(logGeo, mats.woodDark);
+                logMesh.position.set(0, -armLen, 0);
+                logMesh.castShadow = true;
+                pivotGroup.add(logMesh);
+
+                [-logWidth * 0.42, logWidth * 0.42].forEach(bx => {
+                    const bandGeo = new THREE.CylinderGeometry(logRadius * 1.05, logRadius * 1.05, 0.10, 12);
+                    bandGeo.rotateZ(Math.PI / 2);
+                    const band = new THREE.Mesh(bandGeo, mats.windmillBlade);
+                    band.position.set(bx, -armLen, 0);
+                    pivotGroup.add(band);
+                });
+
+                this.pendulums.push({
+                    pivotGroup,
+                    z: zPos,
+                    groundY,
+                    pivotY: groundY + pivotHeight,
+                    armLen,
+                    halfWidth: logWidth * 0.5,
+                    radius: logRadius,
+                    speed,
+                    maxAngle,
+                    phase: phaseOffset,
+                    currentX: 0,
+                    currentY: groundY + pivotHeight - armLen,
+                    vx: 0
+                });
+            }
+
+            // ========================================================================
+            // HOLE 6: "Summit Gauntlet" (Par 5, Championship Finale)
+            // ========================================================================
+            buildHole6(hole) {
+                const mats = this.getMaterials();
+
+                const gorgeFloor = new THREE.Mesh(new THREE.BoxGeometry(34, 0.5, 14), mats.glacialIce);
+                gorgeFloor.position.set(0, -4.2, 2.4);
+                this.holeGroup.add(gorgeFloor);
+
+                // 1. South Tee Plaza
+                this.buildProfiledFairway(-3.6, 4.5, 6.6, 12.8, 10, hole, 2);
+
+                // 2A. Left Risk/Reward Narrow Arched Timber Bridge over Icy Gorge
+                const planks = 18;
+                const bz0 = -1.8, bz1 = 6.6;
+                const bdz = (bz1 - bz0) / planks;
+                for (let i = 0; i < planks; i++) {
+                    const pz = bz0 + (i + 0.5) * bdz;
+                    const py = hole.getHeight(-1.95, pz);
+                    const slope = hole.getSlope(-1.95, pz);
+                    const plank = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.14, bdz * 0.88), i % 2 === 0 ? mats.woodRail : mats.woodDark);
+                    plank.position.set(-1.95, py - 0.04, pz);
+                    plank.rotation.x = Math.atan(slope.dhdz);
+                    plank.castShadow = true;
+                    plank.receiveShadow = true;
+                    this.holeGroup.add(plank);
+                }
+                this.addTimberRail(-2.85, 6.6, -2.85, 4.6, hole, 0.16, 0.14, 0.74);
+                this.addTimberRail(-1.05, 4.6, -1.05, 6.6, hole, 0.16, 0.14, 0.74);
+
+                // 2B. Right Winding Banked Glacial Ice Route
+                this.buildProfiledFairway(1.05, 4.5, -1.8, 6.6, 16, hole, 2);
+                this.addIcePatchMesh(1.25, 4.3, 0.4, 5.2, hole);
+                this.addSnowBunkerMesh(2.6, 4.35, -2.0, 0.2, hole);
+
+                const dividerPeak = this.createSnowMountain(1.15, 3.6, 0.52, 7);
+                dividerPeak.position.set(0.0, -0.5, 2.4);
+                this.holeGroup.add(dividerPeak);
+
+                // 3. Upper Convergence Plateau & Two-Tier Summit Green
+                this.buildProfiledFairway(-3.2, 3.2, -12.8, -1.8, 22, hole, 2);
+                this.addSnowBunkerMesh(-2.95, -1.5, -8.0, -6.2, hole);
+
+                // Perimeter Rails & Bank Boards
+                this.addTimberRail(-3.6, 12.8, 4.5, 12.8, hole);
+                this.addTimberRail(-3.6, 12.8, -3.6, 6.6, hole);
+                this.addTimberRail(-3.6, 6.6, -2.85, 6.6, hole);
+                this.addTimberRail(-1.05, 6.6, 1.05, 6.6, hole);
+                this.addTimberRail(4.5, 12.8, 4.5, -1.8, hole);
+                this.addTimberRail(1.05, 6.6, 1.05, -1.8, hole);
+
+                this.addTimberRail(3.2, -1.8, 4.5, -0.4, hole, 0.38, 0.22, 0.88);
+
+                this.addTimberRail(-3.2, -1.8, -2.85, -1.8, hole);
+                this.addTimberRail(-1.05, -1.8, 1.05, -1.8, hole);
+                this.addTimberRail(-3.2, -1.8, -3.2, -12.8, hole);
+                this.addTimberRail(3.2, -12.8, 3.2, -1.8, hole);
+                this.addTimberRail(-3.2, -12.8, 3.2, -12.8, hole);
+
+                this.addTimberRail(-3.2, -11.2, -1.6, -12.8, hole, 0.36, 0.22, 0.86);
+                this.addTimberRail(1.6, -12.8, 3.2, -11.2, hole, 0.36, 0.22, 0.86);
+
+                this.buildTurnstileSpinner(0, -4.2, hole);
+
+                [[-4.2, -11.5], [4.2, -11.5]].forEach(([sx, sz]) => {
+                    const miniPeak = this.createPineTree(1.25, true);
+                    miniPeak.position.set(sx, 0.9, sz);
+                    this.holeGroup.add(miniPeak);
+                });
+            }
+
+            buildTurnstileSpinner(tx, tz, hole) {
+                const mats = this.getMaterials();
+                const baseY = hole.getHeight(tx, tz);
+                const group = new THREE.Group();
+                group.position.set(tx, baseY, tz);
+                this.holeGroup.add(group);
+
+                const hubRadius = 0.32;
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(hubRadius, hubRadius * 1.1, 0.68, 12), mats.woodDark);
+                post.position.y = 0.34;
+                post.castShadow = true;
+                group.add(post);
+
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), mats.windmillBlade);
+                cap.position.y = 0.72;
+                group.add(cap);
+
+                const bladeLen = 1.85;
+                const bladesGroup = new THREE.Group();
+                bladesGroup.position.y = 0.24;
+                group.add(bladesGroup);
+
+                for (let i = 0; i < 4; i++) {
+                    const arm = new THREE.Group();
+                    arm.rotation.y = (i * Math.PI) / 2;
+
+                    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, bladeLen - hubRadius), i % 2 === 0 ? mats.windmillBlade : mats.woodRail);
+                    beam.position.set(0, 0, hubRadius + (bladeLen - hubRadius) * 0.5);
+                    beam.castShadow = true;
+                    beam.receiveShadow = true;
+                    arm.add(beam);
+
+                    bladesGroup.add(arm);
+                }
+
+                this.circlePillars.push({ x: tx, z: tz, r: hubRadius, restitution: 0.78, matType: 'wood' });
+
+                this.turnstile = {
+                    x: tx,
+                    z: tz,
+                    baseY,
+                    bladeLen,
+                    bladeHalfThick: 0.10,
+                    angle: 0,
+                    speed: 1.45,
+                    bladesGroup
+                };
+            }
+
+            // ========================================================================
+            // SUB-STEPPED BALL PHYSICS, SURFACE FRICTION & KINEMATIC OBSTACLES
+            // ========================================================================
+            updatePhysics(dt, elapsed) {
+                const hole = HOLES[this.currentHoleIndex];
+
+                // Rotate Hole 3 Windmill Blades
+                if (this.windmillBladesGroup) {
+                    this.windmillAngle += this.windmillSpeed * dt;
+                    this.windmillBladesGroup.rotation.z = this.windmillAngle;
+                }
+
+                // Swing Hole 5 Timber Pendulums
+                for (let i = 0; i < this.pendulums.length; i++) {
+                    const p = this.pendulums[i];
+                    const theta = Math.sin(elapsed * p.speed + p.phase) * p.maxAngle;
+                    const dThetaDt = Math.cos(elapsed * p.speed + p.phase) * p.maxAngle * p.speed;
+                    p.pivotGroup.rotation.z = theta;
+                    p.currentX = Math.sin(theta) * p.armLen;
+                    p.currentY = p.pivotY - Math.cos(theta) * p.armLen;
+                    p.vx = Math.cos(theta) * p.armLen * dThetaDt;
+                }
+
+                // Spin Hole 6 4-Blade Turnstile
+                if (this.turnstile) {
+                    this.turnstile.angle += this.turnstile.speed * dt;
+                    this.turnstile.bladesGroup.rotation.y = this.turnstile.angle;
+                }
+
+                // Lift Pin Flag gracefully when ball approaches the cup
+                if (this.pinGroup) {
+                    const distToCup = Math.hypot(this.ballPos.x - hole.cup.x, this.ballPos.z - hole.cup.z);
+                    const targetLift = distToCup < 2.2 ? 0.95 : 0;
+                    const baseCupY = hole.getHeight(hole.cup.x, hole.cup.z);
+                    this.pinGroup.position.y += ((baseCupY + targetLift) - this.pinGroup.position.y) * Math.min(1, dt * 8);
+                }
+
+                // Sinking animation into recessed cup
+                if (this.state === 'SINKING') {
+                    this.sinkTimer += dt;
+                    const cupY = hole.getHeight(hole.cup.x, hole.cup.z);
+                    this.ballPos.x += (hole.cup.x - this.ballPos.x) * Math.min(1, dt * 15);
+                    this.ballPos.z += (hole.cup.z - this.ballPos.z) * Math.min(1, dt * 15);
+                    this.ballPos.y = Math.max(cupY - 0.32, this.ballPos.y - dt * 2.5);
+                    this.ballMesh.position.copy(this.ballPos);
+                    this.ballMesh.scale.setScalar(Math.max(0.55, 1 - this.sinkTimer * 0.6));
+
+                    if (this.sinkTimer > 0.58) {
+                        this.ballMesh.visible = false;
+                        this.completeHole();
+                    }
+                    return;
+                }
+
+                if (this.state !== 'ROLLING') {
+                    // Pulse idle halo around ball
+                    if (this.state === 'IDLE') {
+                        this.ballHalo.visible = true;
+                        this.ballHalo.position.set(this.ballPos.x, this.ballPos.y - BALL_RADIUS + 0.015, this.ballPos.z);
+                        const s = 1 + Math.sin(elapsed * 3.8) * 0.08;
+                        this.ballHalo.scale.setScalar(s);
+                    } else {
+                        this.ballHalo.visible = false;
+                    }
+                    return;
+                }
+
+                this.ballHalo.visible = false;
+
+                // 10 physics sub-steps per frame to prevent rail/blade tunneling
+                const subSteps = 10;
+                const subDt = dt / subSteps;
+
+                for (let step = 0; step < subSteps; step++) {
+                    const onFairway = hole.isInsideFairway(this.ballPos.x, this.ballPos.z);
+
+                    if (onFairway) {
+                        const slope = hole.getSlope(this.ballPos.x, this.ballPos.z);
+                        const surface = hole.getSurface(this.ballPos.x, this.ballPos.z);
+
+                        if (surface !== this.lastSurface) {
+                            const spdNorm = Math.min(1, Math.hypot(this.ballVel.x, this.ballVel.z) / 10);
+                            if (surface === 'ice' && spdNorm > 0.08) this.sfx.playIceShimmer(spdNorm);
+                            else if (surface === 'bunker' && spdNorm > 0.08) this.sfx.playBunkerThud(spdNorm);
+                            this.lastSurface = surface;
+                            this.updateSurfaceBadge(surface);
+                        }
+
+                        // Surface slope gravity acceleration
+                        const slopeFactor = GRAVITY / (1 + slope.dhdx * slope.dhdx + slope.dhdz * slope.dhdz);
+                        this.ballVel.x -= slopeFactor * slope.dhdx * subDt;
+                        this.ballVel.z -= slopeFactor * slope.dhdz * subDt;
+
+                        // Surface-specific drag & rolling friction
+                        const speed = Math.hypot(this.ballVel.x, this.ballVel.z);
+                        if (speed > 0.0001) {
+                            let linearDrag = 0.58;
+                            let rollingFriction = 1.38;
+                            if (surface === 'ice') {
+                                linearDrag = 0.06;
+                                rollingFriction = 0.14;
+                            } else if (surface === 'bunker') {
+                                linearDrag = 3.85;
+                                rollingFriction = 4.60;
+                            }
+                            let newSpeed = speed * Math.exp(-linearDrag * subDt) - rollingFriction * subDt;
+                            if (newSpeed < 0) newSpeed = 0;
+                            const scale = newSpeed / speed;
+                            this.ballVel.x *= scale;
+                            this.ballVel.z *= scale;
+                        }
+
+                        this.ballPos.x += this.ballVel.x * subDt;
+                        this.ballPos.z += this.ballVel.z * subDt;
+
+                        if (hole.isInsideFairway(this.ballPos.x, this.ballPos.z)) {
+                            this.ballPos.y = hole.getHeight(this.ballPos.x, this.ballPos.z) + BALL_RADIUS;
+                            this.ballVel.y = 0;
+                        }
+                    } else {
+                        // Falling off unguarded bridge, stream bank, or chasm cliff!
+                        this.ballVel.y -= GRAVITY * subDt;
+                        this.ballPos.x += this.ballVel.x * subDt;
+                        this.ballPos.y += this.ballVel.y * subDt;
+                        this.ballPos.z += this.ballVel.z * subDt;
+
+                        if (this.currentHoleIndex === 1 && Math.abs(this.ballPos.z) < 3.35 && this.ballPos.y <= -0.35) {
+                            this.triggerHazardReset("Splash! +1 Penalty Stroke", 'water');
+                            return;
+                        }
+                        if (this.ballPos.y < -1.55) {
+                            const msg = (this.currentHoleIndex >= 3)
+                                ? "Cliff Drop! +1 Penalty Stroke"
+                                : "Out of Bounds! +1 Penalty";
+                            this.triggerHazardReset(msg, 'ravine');
+                            return;
+                        }
+                    }
+
+                    // Collisions
+                    this.resolveWallCollisions();
+                    this.resolvePillarCollisions();
+                    if (this.currentHoleIndex === 2 && this.windmillGroup) {
+                        this.resolveWindmillCollision();
+                    }
+                    if (this.pendulums.length > 0) {
+                        this.resolvePendulumCollisions();
+                    }
+                    if (this.turnstile) {
+                        this.resolveTurnstileCollision();
+                    }
+
+                    // Cup capture & rim lip-out physics
+                    if (this.checkCupInteraction(hole, subDt)) {
+                        return;
+                    }
+                }
+
+                // Update visual ball position & realistic rolling spin
+                this.ballMesh.position.copy(this.ballPos);
+                const horizSpeed = Math.hypot(this.ballVel.x, this.ballVel.z);
+                if (horizSpeed > 0.01) {
+                    const axis = new THREE.Vector3(this.ballVel.z, 0, -this.ballVel.x).normalize();
+                    this.ballMesh.rotateOnWorldAxis(axis, (horizSpeed * dt) / BALL_RADIUS);
+                }
+
+                // Check rest state
+                const slope = hole.getSlope(this.ballPos.x, this.ballPos.z);
+                const slopeMag = Math.hypot(slope.dhdx, slope.dhdz);
+                const surfaceNow = hole.getSurface(this.ballPos.x, this.ballPos.z);
+                const stopThreshold = (slopeMag > 0.05 || surfaceNow === 'ice') ? 0.045 : 0.11;
+
+                if (horizSpeed < stopThreshold && hole.isInsideFairway(this.ballPos.x, this.ballPos.z)) {
+                    this.restTimer += dt;
+                    if (this.restTimer > 0.22) {
+                        this.ballVel.set(0, 0, 0);
+                        this.lastSafePos.copy(this.ballPos);
+                        this.state = 'IDLE';
+                        this.restTimer = 0;
+                    }
+                } else {
+                    this.restTimer = 0;
+                }
+            }
+
+            resolveWallCollisions() {
+                for (let i = 0; i < this.wallSegments.length; i++) {
+                    const w = this.wallSegments[i];
+                    const abx = w.bx - w.ax;
+                    const abz = w.bz - w.az;
+                    const abLenSq = abx * abx + abz * abz;
+                    if (abLenSq < 1e-6) continue;
+
+                    let t = ((this.ballPos.x - w.ax) * abx + (this.ballPos.z - w.az) * abz) / abLenSq;
+                    t = Math.max(0, Math.min(1, t));
+
+                    const closestX = w.ax + abx * t;
+                    const closestZ = w.az + abz * t;
+                    const dx = this.ballPos.x - closestX;
+                    const dz = this.ballPos.z - closestZ;
+                    const minDist = BALL_RADIUS + w.radius;
+                    const distSq = dx * dx + dz * dz;
+
+                    if (distSq < minDist * minDist && distSq > 1e-9) {
+                        const dist = Math.sqrt(distSq);
+                        const nx = dx / dist;
+                        const nz = dz / dist;
+
+                        this.ballPos.x = closestX + nx * minDist;
+                        this.ballPos.z = closestZ + nz * minDist;
+
+                        const vn = this.ballVel.x * nx + this.ballVel.z * nz;
+                        if (vn < 0) {
+                            const impact = -vn;
+                            this.ballVel.x -= (1 + w.restitution) * vn * nx;
+                            this.ballVel.z -= (1 + w.restitution) * vn * nz;
+                            if (impact > 0.35) {
+                                this.sfx.playWoodHit(Math.min(1, impact / 9.5));
+                            }
+                        }
+                    }
+                }
+            }
+
+            resolvePillarCollisions() {
+                for (let i = 0; i < this.circlePillars.length; i++) {
+                    const p = this.circlePillars[i];
+                    const dx = this.ballPos.x - p.x;
+                    const dz = this.ballPos.z - p.z;
+                    const minDist = p.r + BALL_RADIUS;
+                    const distSq = dx * dx + dz * dz;
+                    if (distSq < minDist * minDist && distSq > 1e-8) {
+                        const dist = Math.sqrt(distSq);
+                        const nx = dx / dist;
+                        const nz = dz / dist;
+                        this.ballPos.x = p.x + nx * minDist;
+                        this.ballPos.z = p.z + nz * minDist;
+
+                        const vn = this.ballVel.x * nx + this.ballVel.z * nz;
+                        if (vn < 0) {
+                            const impact = -vn;
+                            this.ballVel.x -= (1 + p.restitution) * vn * nx;
+                            this.ballVel.z -= (1 + p.restitution) * vn * nz;
+                            if (impact > 0.35) {
+                                if (p.matType === 'rock') this.sfx.playRockHit(Math.min(1, impact / 9));
+                                else this.sfx.playWoodHit(Math.min(1, impact / 9));
+                            }
+                        }
+                    }
+                }
+            }
+
+            resolveWindmillCollision() {
+                if (!this.windmillMeta) return;
+                const m = this.windmillMeta;
+                const dz = this.ballPos.z - m.bladeZ;
+                const zThickness = 0.14 + BALL_RADIUS;
+                if (Math.abs(dz) > zThickness) return;
+
+                // Check each of the 4 rotating windmill blades in XY plane around (m.wx, m.hubY)
+                const relX = this.ballPos.x - m.wx;
+                const relY = this.ballPos.y - m.hubY;
+
+                for (let i = 0; i < 4; i++) {
+                    const a = this.windmillAngle + (i * Math.PI) / 2;
+                    // Local -Y spar rotated by +a around Z points along (sin(a), -cos(a))
+                    const dirX = Math.sin(a);
+                    const dirY = -Math.cos(a);
+                    const perpX = Math.cos(a);
+                    const perpY = Math.sin(a);
+
+                    const along = relX * dirX + relY * dirY;
+                    const across = relX * perpX + relY * perpY;
+
+                    if (along >= 0.2 && along <= m.bladeLength + BALL_RADIUS && Math.abs(across) <= m.bladeHalfWidth + BALL_RADIUS) {
+                        // Ball hit rotating windmill sail! Kick back & slightly sideways
+                        const signZ = dz >= 0 ? 1 : -1;
+                        this.ballPos.z = m.bladeZ + signZ * (zThickness + 0.02);
+
+                        const vn = this.ballVel.z * signZ;
+                        if (vn < 0) {
+                            this.ballVel.z = -this.ballVel.z * 0.72 + signZ * 1.4;
+                        } else {
+                            this.ballVel.z += signZ * 1.8;
+                        }
+                        // Lateral sweep impulse from blade motion
+                        const tipVx = m.bladeLength * 0.7 * this.windmillSpeed * Math.cos(a);
+                        this.ballVel.x += tipVx * 0.42;
+                        this.sfx.playWoodHit(0.75);
+                        break;
+                    }
+                }
+            }
+
+            resolvePendulumCollisions() {
+                for (let i = 0; i < this.pendulums.length; i++) {
+                    const p = this.pendulums[i];
+                    if (p.currentY - p.radius > this.ballPos.y + BALL_RADIUS * 0.9) continue;
+
+                    const clampedX = Math.max(p.currentX - p.halfWidth, Math.min(p.currentX + p.halfWidth, this.ballPos.x));
+                    const dx = this.ballPos.x - clampedX;
+                    const dz = this.ballPos.z - p.z;
+                    const minDist = p.radius + BALL_RADIUS;
+                    const distSq = dx * dx + dz * dz;
+
+                    if (distSq < minDist * minDist && distSq > 1e-8) {
+                        const dist = Math.sqrt(distSq);
+                        const nx = dx / dist;
+                        const nz = dz / dist;
+
+                        this.ballPos.x = clampedX + nx * (minDist + 0.01);
+                        this.ballPos.z = p.z + nz * (minDist + 0.01);
+
+                        const relVx = this.ballVel.x - p.vx;
+                        const relVz = this.ballVel.z;
+                        const relVn = relVx * nx + relVz * nz;
+
+                        if (relVn < 0) {
+                            const restitution = 0.82;
+                            this.ballVel.x -= (1 + restitution) * relVn * nx;
+                            this.ballVel.z -= (1 + restitution) * relVn * nz;
+                            this.ballVel.x += p.vx * 0.35;
+                            this.sfx.playWoodHit(Math.min(1, (Math.abs(relVn) + 1.5) / 9));
+                        }
+                    }
+                }
+            }
+
+            resolveTurnstileCollision() {
+                const t = this.turnstile;
+                const relX = this.ballPos.x - t.x;
+                const relZ = this.ballPos.z - t.z;
+                const maxReach = t.bladeLen + BALL_RADIUS + 0.05;
+                if (relX * relX + relZ * relZ > maxReach * maxReach) return;
+
+                for (let i = 0; i < 4; i++) {
+                    const bladeAngle = t.angle + (i * Math.PI) / 2;
+                    const dirX = Math.sin(bladeAngle);
+                    const dirZ = Math.cos(bladeAngle);
+
+                    const proj = relX * dirX + relZ * dirZ;
+                    if (proj < 0.22 || proj > t.bladeLen + BALL_RADIUS) continue;
+                    const clampedProj = Math.max(0.28, Math.min(t.bladeLen, proj));
+
+                    const closestX = t.x + dirX * clampedProj;
+                    const closestZ = t.z + dirZ * clampedProj;
+                    const dx = this.ballPos.x - closestX;
+                    const dz = this.ballPos.z - closestZ;
+                    const minDist = t.bladeHalfThick + BALL_RADIUS;
+                    const distSq = dx * dx + dz * dz;
+
+                    if (distSq < minDist * minDist && distSq > 1e-8) {
+                        const dist = Math.sqrt(distSq);
+                        const nx = dx / dist;
+                        const nz = dz / dist;
+
+                        this.ballPos.x = closestX + nx * (minDist + 0.01);
+                        this.ballPos.z = closestZ + nz * (minDist + 0.01);
+
+                        const bladeVx = t.speed * clampedProj * Math.cos(bladeAngle);
+                        const bladeVz = -t.speed * clampedProj * Math.sin(bladeAngle);
+
+                        const relVx = this.ballVel.x - bladeVx;
+                        const relVz = this.ballVel.z - bladeVz;
+                        const relVn = relVx * nx + relVz * nz;
+
+                        if (relVn < 0) {
+                            const restitution = 0.80;
+                            this.ballVel.x -= (1 + restitution) * relVn * nx;
+                            this.ballVel.z -= (1 + restitution) * relVn * nz;
+                            this.sfx.playWoodHit(Math.min(1, (Math.abs(relVn) + 1.5) / 9));
+                        }
+                        break;
+                    }
+                }
+            }
+
+            checkCupInteraction(hole, subDt) {
+                const dx = hole.cup.x - this.ballPos.x;
+                const dz = hole.cup.z - this.ballPos.z;
+                const dist = Math.hypot(dx, dz);
+
+                if (dist < CUP_RADIUS * 1.18) {
+                    const speed = Math.hypot(this.ballVel.x, this.ballVel.z);
+
+                    // Rim gravitational pull toward cup center
+                    if (dist > 0.001) {
+                        const pull = 12.5;
+                        this.ballVel.x += (dx / dist) * pull * subDt;
+                        this.ballVel.z += (dz / dist) * pull * subDt;
+                    }
+
+                    // Capture into cup if slow/moderate speed, or center hit
+                    const maxCaptureSpeed = dist < CUP_RADIUS * 0.55 ? 8.2 : 5.4;
+                    if (dist < CUP_RADIUS * 0.88 && speed < maxCaptureSpeed) {
+                        this.state = 'SINKING';
+                        this.sinkTimer = 0;
+                        this.ballVel.set(0, 0, 0);
+                        this.sfx.playCupDrop();
+                        this.spawnConfetti(hole.cup.x, hole.getHeight(hole.cup.x, hole.cup.z) + 0.2, hole.cup.z);
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            triggerHazardReset(message, hazardType = 'ravine') {
+                if (hazardType === 'water') {
+                    this.sfx.playSplash();
+                    this.spawnWaterSplash(this.ballPos);
+                } else {
+                    this.sfx.playRavineWhoosh();
+                }
+
+                this.currentStrokes += 1;
+                this.updateHUD();
+                this.showToast(hazardType === 'water' ? '💦' : '🏔️', message);
+
+                this.ballVel.set(0, 0, 0);
+                this.ballPos.copy(this.lastSafePos);
+                this.ballMesh.position.copy(this.ballPos);
+                this.state = 'IDLE';
+
+                const hole = HOLES[this.currentHoleIndex];
+                this.updateSurfaceBadge(hole.getSurface(this.ballPos.x, this.ballPos.z));
+            }
+
+            // ========================================================================
+            // 3D CONFETTI & WATER SPLASH PARTICLES
+            // ========================================================================
+            spawnConfetti(x, y, z) {
+                const colors = [0x10b981, 0xfbbf24, 0x38bdf8, 0xf43f5e, 0xa855f7, 0xffffff];
+                for (let i = 0; i < 42; i++) {
+                    const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide });
+                    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.10), mat);
+                    mesh.position.set(x, y, z);
+                    const angle = Math.random() * Math.PI * 2;
+                    const spd = 1.6 + Math.random() * 3.8;
+                    const vel = new THREE.Vector3(
+                        Math.cos(angle) * spd,
+                        4.2 + Math.random() * 4.5,
+                        Math.sin(angle) * spd
+                    );
+                    const rotVel = new THREE.Vector3(
+                        (Math.random() - 0.5) * 12,
+                        (Math.random() - 0.5) * 12,
+                        (Math.random() - 0.5) * 12
+                    );
+                    this.fxGroup.add(mesh);
+                    this.particles.push({ mesh, vel, rotVel, life: 1.5 + Math.random() * 0.6, gravity: 9.8 });
+                }
+            }
+
+            spawnWaterSplash(pos) {
+                for (let i = 0; i < 20; i++) {
+                    const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xbae6fd : 0x38bdf8 });
+                    const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08, 0), mat);
+                    mesh.position.set(pos.x, -0.35, pos.z);
+                    const angle = Math.random() * Math.PI * 2;
+                    const spd = 1.0 + Math.random() * 2.4;
+                    const vel = new THREE.Vector3(Math.cos(angle) * spd, 2.8 + Math.random() * 2.6, Math.sin(angle) * spd);
+                    const rotVel = new THREE.Vector3(4, 4, 4);
+                    this.fxGroup.add(mesh);
+                    this.particles.push({ mesh, vel, rotVel, life: 0.75, gravity: 12.0 });
+                }
+            }
+
+            updateParticles(dt) {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.life -= dt;
+                    if (p.life <= 0) {
+                        this.fxGroup.remove(p.mesh);
+                        this.particles.splice(i, 1);
+                        continue;
+                    }
+                    p.vel.y -= p.gravity * dt;
+                    p.mesh.position.addScaledVector(p.vel, dt);
+                    p.mesh.rotation.x += p.rotVel.x * dt;
+                    p.mesh.rotation.y += p.rotVel.y * dt;
+                    p.mesh.rotation.z += p.rotVel.z * dt;
+                }
+            }
+
+            updateEnvironmentAnimations(elapsed) {
+                // Gentle mountain stream ripples on Hole 2
+                if (this.waterMesh) {
+                    const pos = this.waterMesh.geometry.attributes.position;
+                    for (let i = 0; i < pos.count; i++) {
+                        const wx = pos.getX(i);
+                        const wz = pos.getZ(i);
+                        const wave = Math.sin(wx * 1.4 + elapsed * 3.2) * 0.045 + Math.cos(wz * 2.1 - elapsed * 2.4) * 0.03;
+                        pos.setY(i, wave);
+                    }
+                    pos.needsUpdate = true;
+                }
+
+                // Fluttering pin flag in mountain breeze
+                if (this.flagMesh) {
+                    this.flagMesh.rotation.y = Math.sin(elapsed * 5.2) * 0.18 + 0.12;
+                }
+
+                // Drifting puffy clouds
+                for (let i = 0; i < this.clouds.length; i++) {
+                    const c = this.clouds[i];
+                    c.angle += c.speed * 0.016;
+                    c.mesh.position.x = Math.cos(c.angle) * c.dist;
+                    c.mesh.position.z = Math.sin(c.angle) * c.dist;
+                    c.mesh.rotation.y = -c.angle;
+                }
+            }
+
+            // ========================================================================
+            // CAMERA ORBIT, ZOOM & OVERVIEW SYSTEM
+            // ========================================================================
+            updateCamera(dt) {
+                const hole = HOLES[this.currentHoleIndex];
+
+                if (this.overviewMode) {
+                    const desiredPos = new THREE.Vector3(...hole.overviewCam.pos);
+                    const desiredTarget = new THREE.Vector3(...hole.overviewCam.target);
+                    this.camera.position.lerp(desiredPos, Math.min(1, dt * 5.5));
+                    this.camTarget.lerp(desiredTarget, Math.min(1, dt * 5.5));
+                    this.camera.lookAt(this.camTarget);
+                    return;
+                }
+
+                this.camDesiredTarget.set(this.ballPos.x, this.ballPos.y + 0.25, this.ballPos.z);
+                this.camTarget.lerp(this.camDesiredTarget, Math.min(1, dt * 8.0));
+
+                const sinPhi = Math.sin(this.camSpherical.phi);
+                const orbitPos = new THREE.Vector3(
+                    this.camTarget.x + this.camSpherical.radius * sinPhi * Math.sin(this.camSpherical.theta),
+                    this.camTarget.y + this.camSpherical.radius * Math.cos(this.camSpherical.phi),
+                    this.camTarget.z + this.camSpherical.radius * sinPhi * Math.cos(this.camSpherical.theta)
+                );
+
+                if (this.flyoverTimer > 0) {
+                    this.flyoverTimer = Math.max(0, this.flyoverTimer - dt);
+                    const t = 1 - (this.flyoverTimer / this.flyoverDuration);
+                    const ease = t * t * (3 - 2 * t);
+                    this.camera.position.lerpVectors(this.flyoverStartPos, orbitPos, ease);
+                } else {
+                    this.camera.position.lerp(orbitPos, Math.min(1, dt * 12.0));
+                }
+
+                this.camera.lookAt(this.camTarget);
+            }
+
+            // ========================================================================
+            // SLINGSHOT AIMING & POINTER / KEYBOARD CONTROLS
+            // ========================================================================
+            getPointerNDC(clientX, clientY) {
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            }
+
+            isPointerNearBall(clientX, clientY) {
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                const projected = this.ballPos.clone().project(this.camera);
+                const ballScreenX = (projected.x * 0.5 + 0.5) * rect.width + rect.left;
+                const ballScreenY = (-projected.y * 0.5 + 0.5) * rect.height + rect.top;
+                const pixelDist = Math.hypot(clientX - ballScreenX, clientY - ballScreenY);
+                return pixelDist < 54;
+            }
+
+            updateAimFromPointer(clientX, clientY) {
+                this.getPointerNDC(clientX, clientY);
+                this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+                this.dragPlane.constant = -this.ballPos.y;
+
+                if (!this.raycaster.ray.intersectPlane(this.dragPlane, this.dragWorldPoint)) return;
+
+                // Slingshot vector = BallPos - DragWorldPoint
+                const rawDx = this.ballPos.x - this.dragWorldPoint.x;
+                const rawDz = this.ballPos.z - this.dragWorldPoint.z;
+                const pullDist = Math.hypot(rawDx, rawDz);
+                const maxPull = 3.8;
+
+                if (pullDist < 0.24) {
+                    // Cancel zone when dragged right back onto the ball
+                    this.aimPower = 0;
+                    this.aimGroup.visible = false;
+                    document.getElementById('power-pct').textContent = 'Cancel';
+                    document.getElementById('power-fill').style.width = '0%';
+                    return;
+                }
+
+                this.aimGroup.visible = true;
+                this.aimPower = Math.min(1, (pullDist - 0.20) / (maxPull - 0.20));
+                this.aimVector.set(rawDx / pullDist, 0, rawDz / pullDist);
+
+                // Subtle audio tick every 12% power increment
+                const tickStep = Math.floor(this.aimPower * 8);
+                if (tickStep !== this.lastTickStep) {
+                    this.lastTickStep = tickStep;
+                    this.sfx.playAimTick(this.aimPower);
+                }
+
+                // Dynamic color interpolation: Emerald (low) -> Amber (mid) -> Rose (max)
+                const aimColor = new THREE.Color();
+                if (this.aimPower < 0.5) {
+                    aimColor.lerpColors(new THREE.Color(0x10b981), new THREE.Color(0xf59e0b), this.aimPower * 2);
+                } else {
+                    aimColor.lerpColors(new THREE.Color(0xf59e0b), new THREE.Color(0xf43f5e), (this.aimPower - 0.5) * 2);
+                }
+
+                // Position 3D trajectory dots hugging the contoured fairway surface
+                const hole = HOLES[this.currentHoleIndex];
+                const previewLen = 1.0 + this.aimPower * 5.8;
+                const dotCount = this.aimDots.length;
+
+                for (let i = 0; i < dotCount; i++) {
+                    const dist = ((i + 1) / (dotCount + 1)) * previewLen;
+                    const px = this.ballPos.x + this.aimVector.x * dist;
+                    const pz = this.ballPos.z + this.aimVector.z * dist;
+                    const py = hole.isInsideFairway(px, pz)
+                        ? hole.getHeight(px, pz) + 0.14
+                        : this.ballPos.y;
+                    this.aimDots[i].position.set(px, py, pz);
+                    this.aimDots[i].material.color.copy(aimColor);
+                }
+
+                // Position arrowhead at tip of trajectory preview
+                const tipX = this.ballPos.x + this.aimVector.x * (previewLen + 0.26);
+                const tipZ = this.ballPos.z + this.aimVector.z * (previewLen + 0.26);
+                const tipY = hole.isInsideFairway(tipX, tipZ)
+                    ? hole.getHeight(tipX, tipZ) + 0.15
+                    : this.ballPos.y;
+                this.aimArrow.position.set(tipX, tipY, tipZ);
+                this.aimArrow.rotation.y = Math.atan2(this.aimVector.x, this.aimVector.z);
+                this.aimArrowMat.color.copy(aimColor);
+
+                // Update pullback line behind ball
+                const clampedPull = Math.min(maxPull, pullDist);
+                const pullEndX = this.ballPos.x - this.aimVector.x * clampedPull;
+                const pullEndZ = this.ballPos.z - this.aimVector.z * clampedPull;
+                const pullPositions = this.pullLine.geometry.attributes.position;
+                pullPositions.setXYZ(0, this.ballPos.x, this.ballPos.y, this.ballPos.z);
+                pullPositions.setXYZ(1, pullEndX, this.ballPos.y, pullEndZ);
+                pullPositions.needsUpdate = true;
+
+                // Update HUD Power Bar
+                const pct = Math.round(this.aimPower * 100);
+                document.getElementById('power-pct').textContent = `${pct}%`;
+                document.getElementById('power-fill').style.width = `${pct}%`;
+            }
+
+            cancelAim() {
+                if (this.state === 'AIMING') {
+                    this.state = 'IDLE';
+                }
+                this.aimPower = 0;
+                this.aimGroup.visible = false;
+                document.getElementById('power-panel').classList.add('hidden');
+            }
+
+            releaseShot() {
+                document.getElementById('power-panel').classList.add('hidden');
+                this.aimGroup.visible = false;
+
+                if (this.aimPower <= 0.02) {
+                    this.state = 'IDLE';
+                    return;
+                }
+
+                this.lastSafePos.copy(this.ballPos);
+                const speed = (0.14 + 0.86 * Math.pow(this.aimPower, 1.12)) * MAX_SHOT_SPEED;
+                this.ballVel.set(this.aimVector.x * speed, 0, this.aimVector.z * speed);
+
+                this.currentStrokes += 1;
+                this.state = 'ROLLING';
+                this.restTimer = 0;
+                this.sfx.playPutt(this.aimPower);
+                this.aimPower = 0;
+                this.updateHUD();
+            }
+
+            // ========================================================================
+            // HUD, HOLE COMPLETION & PAR-21 CHAMPIONSHIP SCORECARD
+            // ========================================================================
+            updateSurfaceBadge(surface) {
+                const badge = document.getElementById('surface-badge');
+                if (!badge) return;
+                if (surface === 'ice') {
+                    badge.textContent = 'Glacial Ice';
+                    badge.className = 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 border border-sky-300';
+                } else if (surface === 'bunker') {
+                    badge.textContent = 'Snow Bunker';
+                    badge.className = 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 border border-slate-300';
+                } else {
+                    badge.textContent = 'Turf';
+                    badge.className = 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200';
+                }
+            }
+
+            showToast(icon, message) {
+                const banner = document.getElementById('toast-banner');
+                document.getElementById('toast-icon').textContent = icon;
+                document.getElementById('toast-text').textContent = message;
+                banner.classList.remove('opacity-0', '-translate-y-3');
+                banner.classList.add('opacity-100', 'translate-y-0');
+
+                if (this.toastTimeout) clearTimeout(this.toastTimeout);
+                this.toastTimeout = setTimeout(() => {
+                    banner.classList.remove('opacity-100', 'translate-y-0');
+                    banner.classList.add('opacity-0', '-translate-y-3');
+                }, 2200);
+            }
+
+            updateHUD() {
+                const hole = HOLES[this.currentHoleIndex];
+                document.getElementById('hole-badge').textContent = `Hole ${hole.id}/${HOLES.length}`;
+                document.getElementById('hole-name').textContent = hole.name;
+
+                const diffTag = document.getElementById('hole-diff-tag');
+                if (diffTag) {
+                    diffTag.textContent = hole.difficulty;
+                    diffTag.className = `text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${hole.diffClass}`;
+                }
+
+                document.querySelectorAll('.hole-pill').forEach((btn, idx) => {
+                    if (idx === this.currentHoleIndex) {
+                        btn.className = 'hole-pill w-6 h-5 rounded-md text-[11px] font-display font-bold transition-all bg-emerald-500 text-white shadow-sm scale-105';
+                    } else if (this.strokes[idx] > 0) {
+                        btn.className = 'hole-pill w-6 h-5 rounded-md text-[11px] font-display font-bold transition-all bg-emerald-100 text-emerald-700 hover:bg-emerald-200';
+                    } else {
+                        btn.className = 'hole-pill w-6 h-5 rounded-md text-[11px] font-display font-bold transition-all bg-slate-200/80 text-slate-600 hover:bg-slate-300/80';
+                    }
+                });
+
+                document.getElementById('hud-par').textContent = hole.par;
+                document.getElementById('hud-strokes').textContent = this.currentStrokes;
+
+                let diff = 0;
+                for (let i = 0; i < HOLES.length; i++) {
+                    if (i !== this.currentHoleIndex && this.strokes[i] > 0) {
+                        diff += (this.strokes[i] - HOLES[i].par);
+                    } else if (i === this.currentHoleIndex && this.state === 'HOLE_DONE') {
+                        diff += (this.currentStrokes - hole.par);
+                    }
+                }
+                document.getElementById('hud-total').textContent = diff === 0 ? 'E' : (diff > 0 ? `+${diff}` : `${diff}`);
+            }
+
+            getScoreTerm(strokes, par) {
+                if (strokes === 1) return { title: 'Hole-in-One!', emoji: '🌟' };
+                const d = strokes - par;
+                if (d <= -3) return { title: 'Albatross!', emoji: '🦅' };
+                if (d === -2) return { title: 'Eagle!', emoji: '🦅' };
+                if (d === -1) return { title: 'Birdie!', emoji: '🐦' };
+                if (d === 0) return { title: 'Par!', emoji: '⛳' };
+                if (d === 1) return { title: 'Bogey', emoji: '🌲' };
+                if (d === 2) return { title: 'Double Bogey', emoji: '🏔️' };
+                return { title: `+${d} Strokes`, emoji: '⛰️' };
+            }
+
+            completeHole() {
+                this.state = 'HOLE_DONE';
+                const hole = HOLES[this.currentHoleIndex];
+                this.strokes[this.currentHoleIndex] = this.currentStrokes;
+                this.updateHUD();
+
+                const term = this.getScoreTerm(this.currentStrokes, hole.par);
+                document.getElementById('hole-result-emoji').textContent = term.emoji;
+                document.getElementById('hole-modal-subtitle').textContent = `Hole ${hole.id} • ${hole.name}`;
+                document.getElementById('hole-result-title').textContent = term.title;
+                document.getElementById('hole-result-detail').textContent = `Sunk in ${this.currentStrokes} ${this.currentStrokes === 1 ? 'stroke' : 'strokes'} (Par ${hole.par})`;
+                document.getElementById('modal-par').textContent = hole.par;
+                document.getElementById('modal-strokes').textContent = this.currentStrokes;
+
+                const nextBtn = document.getElementById('btn-next-hole');
+                nextBtn.textContent = (this.currentHoleIndex < HOLES.length - 1)
+                    ? `Next Hole (${this.currentHoleIndex + 2}/6) →`
+                    : 'View Championship Scorecard 🏆';
+
+                const modal = document.getElementById('hole-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            showScorecard() {
+                this.state = 'SCORECARD';
+                const tbody = document.getElementById('scorecard-body');
+                tbody.innerHTML = '';
+
+                let totalPar = 0;
+                let totalStrokes = 0;
+
+                HOLES.forEach((h, idx) => {
+                    const s = this.strokes[idx] || h.par;
+                    totalPar += h.par;
+                    totalStrokes += s;
+                    const d = s - h.par;
+                    const diffStr = d === 0 ? 'E' : (d > 0 ? `+${d}` : `${d}`);
+                    const diffColor = d < 0 ? 'text-emerald-600 font-bold' : (d === 0 ? 'text-slate-600 font-semibold' : 'text-amber-600 font-semibold');
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-3.5">
+                            <span class="font-display font-bold text-slate-800">${h.id}. ${h.name}</span>
+                            <span class="ml-1.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${h.diffClass}">${h.difficulty}</span>
+                        </td>
+                        <td class="py-2.5 px-2.5 text-center text-slate-600">${h.par}</td>
+                        <td class="py-2.5 px-2.5 text-center font-bold text-slate-800">${this.strokes[idx] ? s : '-'}</td>
+                        <td class="py-2.5 px-3.5 text-right ${diffColor}">${this.strokes[idx] ? diffStr : '-'}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                const diff = totalStrokes - totalPar;
+                document.getElementById('sc-total-par').textContent = totalPar;
+                document.getElementById('sc-total-strokes').textContent = totalStrokes;
+                document.getElementById('sc-total-diff').textContent = diff === 0 ? 'Even Par' : (diff > 0 ? `+${diff}` : `${diff}`);
+
+                let rankMsg = 'Crisp Alpine Round!';
+                if (diff <= -4) rankMsg = 'Grand Summit Legend!';
+                else if (diff <= -2) rankMsg = 'Championship Mountain Master!';
+                else if (diff === -1) rankMsg = 'Under-Par Mountain Pro!';
+                else if (diff === 0) rankMsg = 'Steady Alpine Par!';
+                document.getElementById('scorecard-rank').textContent = rankMsg;
+
+                const modal = document.getElementById('scorecard-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            bindEvents() {
+                const dom = this.renderer.domElement;
+
+                dom.addEventListener('contextmenu', e => {
+                    e.preventDefault();
+                    if (this.state === 'AIMING') this.cancelAim();
+                });
+
+                dom.addEventListener('pointerdown', e => {
+                    this.sfx.unlock();
+
+                    if (e.button === 2) {
+                        if (this.state === 'AIMING') this.cancelAim();
+                        return;
+                    }
+
+                    if (this.state === 'IDLE' && !this.overviewMode && this.isPointerNearBall(e.clientX, e.clientY)) {
+                        this.state = 'AIMING';
+                        this.flyoverTimer = 0;
+                        this.aimPower = 0;
+                        document.getElementById('power-panel').classList.remove('hidden');
+                        this.updateAimFromPointer(e.clientX, e.clientY);
+                        dom.setPointerCapture(e.pointerId);
+                    } else {
+                        this.isOrbiting = true;
+                        this.flyoverTimer = 0;
+                        if (this.overviewMode) {
+                            this.overviewMode = false;
+                            document.getElementById('camera-label').textContent = 'Overview';
+                        }
+                        this.orbitPrev.x = e.clientX;
+                        this.orbitPrev.y = e.clientY;
+                        dom.setPointerCapture(e.pointerId);
+                    }
+                });
+
+                dom.addEventListener('pointermove', e => {
+                    if (this.state === 'AIMING') {
+                        this.updateAimFromPointer(e.clientX, e.clientY);
+                    } else if (this.isOrbiting) {
+                        const dx = e.clientX - this.orbitPrev.x;
+                        const dy = e.clientY - this.orbitPrev.y;
+                        this.orbitPrev.x = e.clientX;
+                        this.orbitPrev.y = e.clientY;
+
+                        this.camSpherical.theta -= dx * 0.0065;
+                        this.camSpherical.phi = Math.max(0.32, Math.min(1.36, this.camSpherical.phi - dy * 0.0055));
+                    } else if (this.state === 'IDLE' && !this.overviewMode) {
+                        dom.style.cursor = this.isPointerNearBall(e.clientX, e.clientY) ? 'grab' : 'default';
+                    }
+                });
+
+                const finishPointer = e => {
+                    if (this.state === 'AIMING') {
+                        this.releaseShot();
+                    }
+                    this.isOrbiting = false;
+                };
+                dom.addEventListener('pointerup', finishPointer);
+                dom.addEventListener('pointercancel', () => {
+                    this.cancelAim();
+                    this.isOrbiting = false;
+                });
+
+                dom.addEventListener('wheel', e => {
+                    e.preventDefault();
+                    this.flyoverTimer = 0;
+                    if (this.overviewMode) {
+                        this.overviewMode = false;
+                        document.getElementById('camera-label').textContent = 'Overview';
+                    }
+                    this.camSpherical.radius = Math.max(4.5, Math.min(20.0, this.camSpherical.radius + e.deltaY * 0.01));
+                }, { passive: false });
+
+                window.addEventListener('keydown', e => {
+                    if (e.key === 'Escape' && this.state === 'AIMING') {
+                        this.cancelAim();
+                    }
+                });
+
+                window.addEventListener('resize', () => {
+                    const w = this.container.clientWidth || window.innerWidth;
+                    const h = this.container.clientHeight || window.innerHeight;
+                    this.camera.aspect = w / h;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(w, h);
+                });
+
+                // Top HUD Controls
+                document.getElementById('btn-overview').addEventListener('click', () => {
+                    this.sfx.unlock();
+                    this.overviewMode = !this.overviewMode;
+                    document.getElementById('camera-label').textContent = this.overviewMode ? 'Ball Cam' : 'Overview';
+                });
+
+                document.getElementById('btn-reset-ball').addEventListener('click', () => {
+                    this.sfx.unlock();
+                    this.cancelAim();
+                    const hole = HOLES[this.currentHoleIndex];
+                    const teeY = hole.getHeight(hole.tee.x, hole.tee.z) + BALL_RADIUS;
+                    this.ballPos.set(hole.tee.x, teeY, hole.tee.z);
+                    this.lastSafePos.copy(this.ballPos);
+                    this.ballVel.set(0, 0, 0);
+                    this.ballMesh.position.copy(this.ballPos);
+                    this.ballMesh.visible = true;
+                    this.ballMesh.scale.setScalar(1);
+                    this.state = 'IDLE';
+                    this.updateSurfaceBadge('turf');
+                    this.showToast('⛳', 'Ball Reset to Tee');
+                });
+
+                document.getElementById('btn-mute').addEventListener('click', () => {
+                    this.sfx.muted = !this.sfx.muted;
+                    if (!this.sfx.muted) this.sfx.unlock();
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', this.sfx.muted);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', !this.sfx.muted);
+                });
+
+                document.getElementById('btn-next-hole').addEventListener('click', () => {
+                    const modal = document.getElementById('hole-modal');
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+
+                    if (this.currentHoleIndex < HOLES.length - 1) {
+                        this.loadHole(this.currentHoleIndex + 1, true);
+                    } else {
+                        this.showScorecard();
+                    }
+                });
+
+                document.getElementById('btn-play-again').addEventListener('click', () => {
+                    const modal = document.getElementById('scorecard-modal');
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    this.strokes = new Array(HOLES.length).fill(0);
+                    this.loadHole(0, true);
+                });
+
+                // Quick-Jump Hole 1-6 Pills
+                document.querySelectorAll('.hole-pill').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.sfx.unlock();
+                        const idx = parseInt(btn.getAttribute('data-hole'), 10);
+                        if (!isNaN(idx) && idx >= 0 && idx < HOLES.length) {
+                            document.getElementById('hole-modal').classList.add('hidden');
+                            document.getElementById('hole-modal').classList.remove('flex');
+                            document.getElementById('scorecard-modal').classList.add('hidden');
+                            document.getElementById('scorecard-modal').classList.remove('flex');
+                            this.cancelAim();
+                            this.loadHole(idx, true);
+                        }
+                    });
+                });
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                const rawDt = this.clock.getDelta();
+                const dt = Math.min(rawDt, 0.05);
+                const elapsed = this.clock.getElapsedTime();
+
+                this.updatePhysics(dt, elapsed);
+                this.updateParticles(dt);
+                this.updateEnvironmentAnimations(elapsed);
+                this.updateCamera(dt);
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Start game cleanly on window load
+        window.onload = function () {
+            const game = new SummitMiniGolf();
+            game.animate();
+        };
+    </script>
+</body>
+</html>
