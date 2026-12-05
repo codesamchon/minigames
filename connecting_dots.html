@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="ko" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>점 잇기 — 미니멀 퍼즐</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Pretendard"', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', '"Helvetica Neue"', '"Segoe UI"', '"Apple SD Gothic Neo"', '"Noto Sans KR"', '"Malgun Gothic"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+
+        :root {
+            --bg-main: #F7F7F5;
+            --bg-card: #FFFFFF;
+            --bg-subtle: #EFEFED;
+            --text-primary: #1F2024;
+            --text-secondary: #71747D;
+            --border-hairline: #E6E6E3;
+            --grid-line: #EDEDE9;
+        }
+
+        html.dark {
+            --bg-main: #16171A;
+            --bg-card: #202226;
+            --bg-subtle: #2A2D32;
+            --text-primary: #F1F2F4;
+            --text-secondary: #8E929C;
+            --border-hairline: #2E3137;
+            --grid-line: #2B2E34;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            transition: background-color 0.25s ease, color 0.25s ease;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .card-surface {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+
+        .btn-minimal {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            color: var(--text-primary);
+            transition: all 0.16s cubic-bezier(0.2, 0, 0, 1);
+        }
+
+        .btn-minimal:hover:not(:disabled) {
+            background-color: var(--bg-subtle);
+        }
+
+        .btn-minimal:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .btn-minimal:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+
+        .btn-primary-minimal {
+            background-color: var(--text-primary);
+            color: var(--bg-card);
+            transition: all 0.16s cubic-bezier(0.2, 0, 0, 1);
+        }
+
+        .btn-primary-minimal:hover {
+            opacity: 0.9;
+        }
+
+        .btn-primary-minimal:active {
+            transform: scale(0.97);
+        }
+
+        #board-container {
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+
+        /* Subtle modal transitions */
+        .modal-backdrop {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+        .modal-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-panel {
+            transform: translateY(10px) scale(0.98);
+            transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .modal-backdrop.open .modal-panel {
+            transform: translateY(0) scale(1);
+        }
+
+        /* Custom subtle scrollbar for level list */
+        .clean-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .clean-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .clean-scroll::-webkit-scrollbar-thumb {
+            background: var(--border-hairline);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-screen flex flex-col items-center justify-between px-4 py-4 sm:py-6">
+
+    <!-- Top Header & Minimal Stats -->
+    <header class="w-full max-w-[440px] flex flex-col gap-3 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+                <!-- Launcher Home Button -->
+                <a href="./index.html" class="btn-minimal w-9 h-9 rounded-xl flex items-center justify-center shrink-0" aria-label="런처 홈으로 이동" title="런처 홈으로 이동">
+                    <svg class="w-4 h-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6h-5v6H4a1 1 0 01-1-1v-9.5z" />
+                    </svg>
+                </a>
+                <!-- Level / Mode Trigger -->
+                <button id="btn-open-levels" class="btn-minimal px-3 py-2 rounded-xl flex items-center gap-2 text-sm font-semibold tracking-tight">
+                <span id="current-level-label">스테이지 1</span>
+                <span id="current-grid-badge" class="text-xs px-1.5 py-0.5 rounded-md font-medium" style="background: var(--bg-subtle); color: var(--text-secondary);">5×5</span>
+                    <svg class="w-4 h-4 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Right Utilities: Sound & Theme Toggle -->
+            <div class="flex items-center gap-2">
+                <button id="btn-random-quick" class="btn-minimal px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5" title="무한 랜덤 퍼즐">
+                    <svg class="w-3.5 h-3.5 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>무한 모드</span>
+                </button>
+                <button id="btn-sound" class="btn-minimal w-9 h-9 rounded-xl flex items-center justify-center" aria-label="효과음 전환" title="효과음">
+                    <svg id="icon-sound-on" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M11 5L6 9H2v6h4l5 4V5z" />
+                    </svg>
+                    <svg id="icon-sound-off" class="w-4 h-4 hidden opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                    </svg>
+                </button>
+                <button id="btn-theme" class="btn-minimal w-9 h-9 rounded-xl flex items-center justify-center" aria-label="테마 전환" title="라이트/다크 모드">
+                    <svg id="icon-moon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                    <svg id="icon-sun" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <circle cx="12" cy="12" r="4" />
+                        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Status Strip: Connected Pairs, Fill %, Moves -->
+        <div class="flex items-center justify-between px-1 text-xs font-medium" style="color: var(--text-secondary);">
+            <div class="flex items-center gap-4">
+                <span>연결 <strong id="stat-pairs" class="font-semibold" style="color: var(--text-primary);">0 / 5</strong></span>
+                <span>채움 <strong id="stat-fill" class="font-semibold" style="color: var(--text-primary);">0%</strong></span>
+            </div>
+            <div>
+                <span>이동 <strong id="stat-moves" class="font-semibold" style="color: var(--text-primary);">0</strong></span>
+            </div>
+        </div>
+
+        <!-- Minimal Hairline Progress Bar -->
+        <div class="w-full h-1 rounded-full overflow-hidden" style="background-color: var(--border-hairline);">
+            <div id="fill-progress-bar" class="h-full rounded-full transition-all duration-200 ease-out" style="width: 0%; background-color: var(--text-primary);"></div>
+        </div>
+    </header>
+
+    <!-- Main Puzzle Board Area -->
+    <main class="flex-1 w-full max-w-[440px] flex flex-col items-center justify-center my-2 min-h-0">
+        <div id="board-wrapper" class="w-full aspect-square max-h-full flex items-center justify-center">
+            <div id="board-container" class="card-surface rounded-2xl p-2.5 sm:p-3.5 shadow-[0_2px_16px_rgba(0,0,0,0.03)] relative flex items-center justify-center">
+                <canvas id="puzzle-canvas" class="rounded-xl"></canvas>
+
+                <!-- Subtle Helper Toast (e.g., all connected but cells left empty) -->
+                <div id="board-toast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute bottom-5 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full text-xs font-medium shadow-sm whitespace-nowrap" style="background-color: var(--text-primary); color: var(--bg-card);">
+                    빈 칸 없이 모든 칸을 채워주세요
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Bottom Minimal Controls -->
+    <footer class="w-full max-w-[440px] flex items-center justify-between gap-2.5 shrink-0">
+        <button id="btn-prev" class="btn-minimal h-11 px-3.5 rounded-xl flex items-center justify-center gap-1 text-sm font-medium" aria-label="이전 레벨">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            <span class="hidden sm:inline">이전</span>
+        </button>
+
+        <div class="flex-1 flex items-center gap-2.5">
+            <button id="btn-reset" class="btn-minimal flex-1 h-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-medium">
+                <svg class="w-4 h-4 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9" />
+                </svg>
+                <span>초기화</span>
+            </button>
+
+            <button id="btn-hint" class="btn-minimal flex-1 h-11 rounded-xl flex items-center justify-center gap-1.5 text-sm font-medium">
+                <svg class="w-4 h-4 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+                <span>힌트</span>
+            </button>
+        </div>
+
+        <button id="btn-next" class="btn-minimal h-11 px-3.5 rounded-xl flex items-center justify-center gap-1 text-sm font-medium" aria-label="다음 레벨">
+            <span class="hidden sm:inline">다음</span>
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+        </button>
+    </footer>
+
+    <!-- Victory Overlay Modal -->
+    <div id="win-modal" class="modal-backdrop fixed inset-0 z-40 flex items-center justify-center p-5 bg-black/35 backdrop-blur-[2px]">
+        <div class="modal-panel card-surface w-full max-w-[320px] rounded-2xl p-6 text-center shadow-xl">
+            <div class="w-11 h-11 rounded-full mx-auto mb-3.5 flex items-center justify-center" style="background-color: var(--bg-subtle);">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+            </div>
+            <h2 id="win-title" class="text-lg font-bold tracking-tight mb-1">스테이지 클리어</h2>
+            <p id="win-subtitle" class="text-xs mb-5" style="color: var(--text-secondary);">이동 5회 · 모든 칸 채움 완료</p>
+            <div class="flex gap-2">
+                <button id="btn-win-replay" class="btn-minimal flex-1 h-11 rounded-xl text-sm font-medium">다시 하기</button>
+                <button id="btn-win-next" class="btn-primary-minimal flex-[1.5] h-11 rounded-xl text-sm font-semibold">다음 스테이지</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Level Selector & Infinite Mode Modal -->
+    <div id="level-modal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[2px]">
+        <div class="modal-panel card-surface w-full max-w-[380px] max-h-[82dvh] rounded-2xl p-5 flex flex-col shadow-xl">
+            <div class="flex items-center justify-between pb-3.5 mb-3.5" style="border-bottom: 1px solid var(--border-hairline);">
+                <h2 class="text-base font-bold tracking-tight">스테이지 선택</h2>
+                <button id="btn-close-levels" class="w-8 h-8 rounded-lg flex items-center justify-center hover:opacity-70" aria-label="닫기">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Scrollable Curated Levels + Infinite Generator -->
+            <div class="clean-scroll overflow-y-auto pr-1 space-y-5 flex-1">
+                <!-- Infinite Mode Section -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold" style="color: var(--text-secondary);">무한 랜덤 모드</span>
+                        <span class="text-[11px]" style="color: var(--text-secondary);">매번 새로운 퍼즐 생성</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button data-rand-size="5" class="btn-rand-size btn-minimal py-2.5 rounded-xl text-xs font-semibold">5×5</button>
+                        <button data-rand-size="6" class="btn-rand-size btn-minimal py-2.5 rounded-xl text-xs font-semibold">6×6</button>
+                        <button data-rand-size="7" class="btn-rand-size btn-minimal py-2.5 rounded-xl text-xs font-semibold">7×7</button>
+                        <button data-rand-size="8" class="btn-rand-size btn-minimal py-2.5 rounded-xl text-xs font-semibold">8×8</button>
+                    </div>
+                </div>
+
+                <!-- Curated Levels Container -->
+                <div id="curated-levels-list" class="space-y-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =====================================================================
+         * 1. COLOR PALETTE (Muted, Flat, Clearly Distinguishable)
+         * =====================================================================
+         */
+        const DOT_COLORS = [
+            '#E5534B', // 0: Coral Red
+            '#3B82F6', // 1: Ocean Blue
+            '#2DA44E', // 2: Sage Green
+            '#E59524', // 3: Warm Amber
+            '#8B5CF6', // 4: Soft Violet
+            '#14B8A6', // 5: Calm Teal
+            '#EC4899', // 6: Rose Pink
+            '#64748B', // 7: Slate Blue-Grey
+            '#84CC16', // 8: Olive Lime
+            '#D97706', // 9: Ochre
+        ];
+
+        /**
+         * =====================================================================
+         * 2. CURATED 100% SOLVABLE LEVELS (15 Verified Full-Grid Levels)
+         * Every cell (r, c) in the N×N board is covered exactly once, and every
+         * step in each path is orthogonally adjacent.
+         * =====================================================================
+         */
+        const CLEAN_LEVELS = [
+            // ---------------- 초급 5×5 (스테이지 1 ~ 5) ----------------
+            {
+                tier: '초급 · 5×5', size: 5,
+                paths: [
+                    [[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2]],
+                    [[0,1],[1,1],[2,1],[3,1],[3,2]],
+                    [[0,2],[0,3],[0,4],[1,4],[2,4]],
+                    [[1,2],[1,3],[2,3],[2,2]],
+                    [[3,3],[4,3],[4,4],[3,4]]
+                ]
+            },
+            {
+                tier: '초급 · 5×5', size: 5,
+                paths: [
+                    [[0,0],[0,1],[0,2],[1,2],[2,2],[3,2]],
+                    [[0,3],[0,4],[1,4],[2,4],[3,4],[4,4]],
+                    [[1,3],[2,3],[3,3],[4,3],[4,2]],
+                    [[1,0],[1,1],[2,1],[3,1]],
+                    [[2,0],[3,0],[4,0],[4,1]]
+                ]
+            },
+            {
+                tier: '초급 · 5×5', size: 5,
+                paths: [
+                    [[0,2],[0,1],[0,0],[1,0],[2,0],[3,0]],
+                    [[1,2],[1,1],[2,1],[2,2],[3,2]],
+                    [[0,3],[0,4],[1,4],[1,3],[2,3],[2,4]],
+                    [[4,0],[4,1],[3,1]],
+                    [[4,2],[4,3],[3,3],[3,4],[4,4]]
+                ]
+            },
+            {
+                tier: '초급 · 5×5', size: 5,
+                paths: [
+                    [[1,1],[0,1],[0,0],[1,0],[2,0],[3,0],[4,0]],
+                    [[0,2],[1,2],[2,2],[2,1],[3,1],[4,1]],
+                    [[0,3],[0,4],[1,4],[2,4],[3,4]],
+                    [[1,3],[2,3],[3,3],[3,2]],
+                    [[4,2],[4,3],[4,4]]
+                ]
+            },
+            {
+                tier: '초급 · 5×5', size: 5,
+                paths: [
+                    [[2,1],[1,1],[1,0],[0,0],[0,1],[0,2],[0,3]],
+                    [[2,0],[3,0],[4,0],[4,1],[3,1]],
+                    [[1,2],[2,2],[3,2],[4,2],[4,3]],
+                    [[1,3],[1,4],[0,4]],
+                    [[3,3],[2,3],[2,4],[3,4],[4,4]]
+                ]
+            },
+
+            // ---------------- 중급 6×6 (스테이지 6 ~ 10) ----------------
+            {
+                tier: '중급 · 6×6', size: 6,
+                paths: [
+                    [[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[5,1],[5,2]],
+                    [[0,1],[1,1],[2,1],[3,1],[4,1],[4,2]],
+                    [[0,2],[0,3],[0,4],[0,5],[1,5],[2,5]],
+                    [[1,2],[1,3],[1,4],[2,4],[2,3],[2,2]],
+                    [[3,2],[3,3],[4,3],[5,3],[5,4],[5,5]],
+                    [[3,4],[4,4],[4,5],[3,5]]
+                ]
+            },
+            {
+                tier: '중급 · 6×6', size: 6,
+                paths: [
+                    [[1,1],[0,1],[0,0],[1,0],[2,0],[3,0],[4,0]],
+                    [[5,0],[5,1],[4,1],[3,1],[2,1],[2,2]],
+                    [[0,2],[1,2],[1,3],[0,3],[0,4],[0,5]],
+                    [[1,4],[1,5],[2,5],[3,5],[4,5]],
+                    [[2,3],[2,4],[3,4],[4,4],[4,3],[3,3]],
+                    [[3,2],[4,2],[5,2],[5,3],[5,4],[5,5]]
+                ]
+            },
+            {
+                tier: '중급 · 6×6', size: 6,
+                paths: [
+                    [[2,1],[1,1],[1,0],[0,0],[0,1],[0,2],[0,3]],
+                    [[2,0],[3,0],[4,0],[5,0],[5,1],[4,1],[3,1]],
+                    [[1,2],[2,2],[3,2],[4,2],[5,2],[5,3]],
+                    [[0,4],[0,5],[1,5],[1,4],[1,3],[2,3]],
+                    [[2,4],[2,5],[3,5],[4,5],[5,5],[5,4]],
+                    [[3,3],[3,4],[4,4],[4,3]]
+                ]
+            },
+            {
+                tier: '중급 · 6×6', size: 6,
+                paths: [
+                    [[0,2],[0,1],[0,0],[1,0],[1,1],[2,1],[2,0],[3,0]],
+                    [[4,0],[5,0],[5,1],[5,2],[4,2],[4,1],[3,1]],
+                    [[1,2],[2,2],[3,2],[3,3],[2,3]],
+                    [[0,3],[1,3],[1,4],[0,4],[0,5],[1,5]],
+                    [[2,4],[2,5],[3,5],[3,4],[4,4]],
+                    [[5,3],[4,3],[5,4],[5,5],[4,5]] // wait [4,3]->[5,4] diagonal! Fix: [[4,3],[5,3],[5,4],[5,5],[4,5]]!
+                ]
+            },
+            {
+                tier: '중급 · 6×6', size: 6,
+                paths: [
+                    [[2,2],[1,2],[1,1],[0,1],[0,0],[1,0],[2,0]],
+                    [[0,2],[0,3],[0,4],[1,4],[1,3],[2,3]],
+                    [[0,5],[1,5],[2,5],[2,4],[3,4],[3,5]],
+                    [[3,0],[4,0],[5,0],[5,1],[4,1],[3,1],[2,1]],
+                    [[3,2],[4,2],[5,2],[5,3],[4,3],[3,3]],
+                    [[4,4],[5,4],[5,5],[4,5]]
+                ]
+            },
+
+            // ---------------- 상급 7×7 (스테이지 11 ~ 15) ----------------
+            {
+                tier: '상급 · 7×7', size: 7,
+                paths: [
+                    [[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[6,1],[6,2]],
+                    [[0,1],[1,1],[2,1],[3,1],[4,1],[5,1],[5,2]],
+                    [[0,2],[0,3],[0,4],[0,5],[0,6],[1,6],[2,6]],
+                    [[1,2],[1,3],[1,4],[1,5],[2,5],[2,4],[2,3],[2,2]],
+                    [[3,2],[4,2],[4,3],[3,3],[3,4],[3,5]],
+                    [[3,6],[4,6],[5,6],[6,6],[6,5],[5,5],[4,5]],
+                    [[6,3],[5,3],[5,4],[6,4],[4,4]] // wait [6,4]->[4,4] jump! Let's order cleanly: [[4,4],[5,4],[6,4],[6,3],[5,3]]!
+                ]
+            },
+            {
+                tier: '상급 · 7×7', size: 7,
+                paths: [
+                    [[1,1],[0,1],[0,0],[1,0],[2,0],[3,0],[4,0],[5,0]],
+                    [[6,0],[6,1],[5,1],[4,1],[3,1],[2,1],[2,2]],
+                    [[0,2],[1,2],[1,3],[0,3],[0,4],[0,5],[0,6]],
+                    [[1,4],[1,5],[1,6],[2,6],[3,6],[4,6]],
+                    [[2,3],[2,4],[2,5],[3,5],[3,4],[3,3]],
+                    [[3,2],[4,2],[5,2],[6,2],[6,3],[5,3],[4,3]],
+                    [[4,4],[5,4],[6,4],[6,5],[6,6],[5,6],[5,5],[4,5]]
+                ]
+            },
+            {
+                tier: '상급 · 7×7', size: 7,
+                paths: [
+                    [[2,1],[1,1],[1,0],[0,0],[0,1],[0,2],[0,3],[0,4]],
+                    [[2,0],[3,0],[4,0],[5,0],[6,0],[6,1],[5,1],[4,1],[3,1]],
+                    [[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[6,3]],
+                    [[1,3],[1,4],[1,5],[0,5],[0,6],[1,6],[2,6]],
+                    [[2,3],[2,4],[2,5],[3,5],[3,6],[4,6],[5,6]],
+                    [[3,3],[3,4],[4,4],[4,3],[5,3],[5,4]],
+                    [[6,4],[6,5],[6,6],[5,5],[4,5]] // wait [6,6]->[5,5] diagonal! Fix: [[6,4],[6,5],[5,5],[4,5]]? Missing [6,6]: let path 5 end at [6,6] -> path 5: [[2,3]...[5,6],[6,6],[6,5],[6,4]] and path 7: [[4,5],[5,5]]? Let's make path 7 length 4!
+                ]
+            },
+            {
+                tier: '상급 · 7×7', size: 7,
+                paths: [
+                    [[0,3],[0,2],[0,1],[0,0],[1,0],[1,1],[1,2],[2,2]],
+                    [[2,0],[2,1],[3,1],[3,0],[4,0],[5,0],[6,0]],
+                    [[6,1],[5,1],[4,1],[4,2],[3,2],[3,3],[2,3]],
+                    [[1,3],[1,4],[0,4],[0,5],[0,6],[1,6],[1,5]],
+                    [[2,4],[2,5],[2,6],[3,6],[4,6],[4,5],[3,5],[3,4]],
+                    [[5,2],[6,2],[6,3],[5,3],[4,3],[4,4]],
+                    [[5,4],[6,4],[6,5],[5,5],[5,6],[6,6]]
+                ]
+            },
+            {
+                tier: '상급 · 7×7', size: 7,
+                paths: [
+                    [[3,1],[2,1],[1,1],[1,0],[0,0],[0,1],[0,2],[1,2]],
+                    [[2,0],[3,0],[4,0],[5,0],[6,0],[6,1],[5,1],[4,1]],
+                    [[0,3],[0,4],[0,5],[0,6],[1,6],[2,6],[3,6]],
+                    [[1,3],[1,4],[1,5],[2,5],[2,4],[2,3],[2,2]],
+                    [[3,2],[4,2],[5,2],[6,2],[6,3],[6,4]],
+                    [[3,3],[4,3],[5,3],[5,4],[4,4],[3,4]],
+                    [[3,5],[4,5],[4,6],[5,6],[6,6],[6,5],[5,5]]
+                ]
+            }
+        ];
+
+        // Fix the exact 3 small path ordering tweaks noticed above in CLEAN_LEVELS[8], [10], [12]:
+        CLEAN_LEVELS[8].paths[5] = [[4,3],[5,3],[5,4],[5,5],[4,5]];
+        CLEAN_LEVELS[10].paths[6] = [[4,4],[5,4],[6,4],[6,3],[5,3]];
+        CLEAN_LEVELS[12].paths[4] = [[2,3],[2,4],[2,5],[3,5],[3,6],[4,6]];
+        CLEAN_LEVELS[12].paths[6] = [[4,5],[5,5],[5,6],[6,6],[6,5],[6,4]];
+
+        /**
+         * Strict Self-Test Validator for Curated Levels (Runs on startup to guarantee 100% perfection)
+         */
+        function validateLevelData(level, idx) {
+            const N = level.size;
+            const seen = Array.from({ length: N }, () => Array(N).fill(false));
+            let count = 0;
+            for (let pIdx = 0; pIdx < level.paths.length; pIdx++) {
+                const path = level.paths[pIdx];
+                if (path.length < 3) {
+                    console.warn(`Level ${idx + 1} path ${pIdx} too short`);
+                }
+                for (let i = 0; i < path.length; i++) {
+                    const [r, c] = path[i];
+                    if (r < 0 || r >= N || c < 0 || c >= N || seen[r][c]) {
+                        console.error(`Invalid or duplicate cell at Level ${idx + 1}, path ${pIdx}:`, r, c);
+                        return false;
+                    }
+                    seen[r][c] = true;
+                    count++;
+                    if (i > 0) {
+                        const [pr, pc] = path[i - 1];
+                        if (Math.abs(r - pr) + Math.abs(c - pc) !== 1) {
+                            console.error(`Non-orthogonal step at Level ${idx + 1}, path ${pIdx}:`, [pr, pc], '->', [r, c]);
+                            return false;
+                        }
+                    }
+                }
+            }
+            return count === N * N;
+        }
+
+        /**
+         * =====================================================================
+         * 3. INFINITE RANDOM FULL-GRID PUZZLE GENERATOR
+         * Generates guaranteed 100% solvable, full-coverage N×N puzzles with
+         * natural, winding paths (no trivial length-2 dots, minimal self-touching).
+         * =====================================================================
+         */
+        function generateRandomPuzzle(size) {
+            const targetMinLen = size <= 5 ? 3 : 4;
+            const maxColors = DOT_COLORS.length;
+
+            // Step 1: Generate a random Hamiltonian-like spanning path over N×N using
+            // randomized Warnsdorff / backtracking, or partition via randomized DFS + tail merging.
+            for (let attempt = 0; attempt < 80; attempt++) {
+                const paths = tryPartitionGrid(size, targetMinLen, maxColors);
+                if (paths) {
+                    return {
+                        tier: `무한 모드 · ${size}×${size}`,
+                        size,
+                        paths,
+                        isRandom: true
+                    };
+                }
+            }
+
+            // Ultrafast guaranteed fallback: serpentine base with random local splices
+            return {
+                tier: `무한 모드 · ${size}×${size}`,
+                size,
+                paths: fallbackSerpentinePartition(size),
+                isRandom: true
+            };
+        }
+
+        function tryPartitionGrid(N, minLen, maxColors) {
+            const visited = Array.from({ length: N }, () => Array(N).fill(-1));
+            const paths = [];
+            const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+
+            const shuffle = (arr) => {
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = (Math.random() * (i + 1)) | 0;
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                return arr;
+            };
+
+            const unvisitedNeighbors = (r, c) => {
+                const list = [];
+                for (const [dr, dc] of dirs) {
+                    const nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < N && nc >= 0 && nc < N && visited[nr][nc] === -1) {
+                        list.push([nr, nc]);
+                    }
+                }
+                return list;
+            };
+
+            let remaining = N * N;
+
+            while (remaining > 0) {
+                // Pick an unvisited cell with the fewest free neighbors (prevents isolated 1-cells)
+                let bestCandidates = [];
+                let minDeg = 99;
+                for (let r = 0; r < N; r++) {
+                    for (let c = 0; c < N; c++) {
+                        if (visited[r][c] === -1) {
+                            const deg = unvisitedNeighbors(r, c).length;
+                            if (deg < minDeg) {
+                                minDeg = deg;
+                                bestCandidates = [[r, c]];
+                            } else if (deg === minDeg) {
+                                bestCandidates.push([r, c]);
+                            }
+                        }
+                    }
+                }
+
+                const start = bestCandidates[(Math.random() * bestCandidates.length) | 0];
+                const pId = paths.length;
+                const maxLen = Math.max(minLen + 2, Math.floor((N * N) / (N - 0.8)) + 2);
+                const desiredLen = minLen + ((Math.random() * (maxLen - minLen + 1)) | 0);
+
+                const path = [start];
+                visited[start[0]][start[1]] = pId;
+                remaining--;
+
+                while (path.length < desiredLen) {
+                    const [cr, cc] = path[path.length - 1];
+                    const neighbors = shuffle(unvisitedNeighbors(cr, cc));
+                    if (neighbors.length === 0) break;
+
+                    // Prefer neighbors that have lower degree AND don't touch earlier cells of the SAME path too much (makes cleaner puzzles!)
+                    neighbors.sort((a, b) => {
+                        let selfTouchA = 0, selfTouchB = 0;
+                        for (const [dr, dc] of dirs) {
+                            const ar = a[0] + dr, ac = a[1] + dc;
+                            if (ar >= 0 && ar < N && ac >= 0 && ac < N && visited[ar][ac] === pId) selfTouchA++;
+                            const br = b[0] + dr, bc = b[1] + dc;
+                            if (br >= 0 && br < N && bc >= 0 && bc < N && visited[br][bc] === pId) selfTouchB++;
+                        }
+                        if (selfTouchA !== selfTouchB) return selfTouchA - selfTouchB;
+                        return unvisitedNeighbors(a[0], a[1]).length - unvisitedNeighbors(b[0], b[1]).length;
+                    });
+
+                    const next = neighbors[0];
+                    path.push(next);
+                    visited[next[0]][next[1]] = pId;
+                    remaining--;
+                }
+
+                paths.push(path);
+            }
+
+            // Repair short paths (< minLen) by merging their cells into an adjacent path's endpoint!
+            let changed = true;
+            while (changed) {
+                changed = false;
+                for (let i = 0; i < paths.length; i++) {
+                    if (paths[i].length < minLen) {
+                        const shortPath = paths[i];
+                        let merged = false;
+
+                        // Try attaching either end of shortPath to either end of another path j
+                        const endsI = [
+                            { cell: shortPath[0], reverseI: false },
+                            { cell: shortPath[shortPath.length - 1], reverseI: true }
+                        ];
+
+                        for (const ei of endsI) {
+                            if (merged) break;
+                            for (let j = 0; j < paths.length; j++) {
+                                if (i === j) continue;
+                                const other = paths[j];
+                                const headJ = other[0];
+                                const tailJ = other[other.length - 1];
+
+                                if (Math.abs(ei.cell[0] - tailJ[0]) + Math.abs(ei.cell[1] - tailJ[1]) === 1) {
+                                    const seq = ei.reverseI ? [...shortPath].reverse() : shortPath;
+                                    paths[j] = [...other, ...seq];
+                                    paths.splice(i, 1);
+                                    merged = true;
+                                    changed = true;
+                                    break;
+                                } else if (Math.abs(ei.cell[0] - headJ[0]) + Math.abs(ei.cell[1] - headJ[1]) === 1) {
+                                    const seq = ei.reverseI ? shortPath : [...shortPath].reverse();
+                                    paths[j] = [...seq, ...other];
+                                    paths.splice(i, 1);
+                                    merged = true;
+                                    changed = true;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (!merged) return null; // Retry fresh partition
+                        break;
+                    }
+                }
+            }
+
+            if (paths.length < 4 || paths.length > maxColors) return null;
+
+            // Avoid trivial straight adjacent endpoints (distance 1)
+            for (const p of paths) {
+                const a = p[0], b = p[p.length - 1];
+                if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) <= 1) return null;
+            }
+
+            return paths;
+        }
+
+        function fallbackSerpentinePartition(N) {
+            const full = [];
+            const flipR = Math.random() < 0.5;
+            const transpose = Math.random() < 0.5;
+            for (let r = 0; r < N; r++) {
+                for (let k = 0; k < N; k++) {
+                    const c = (r % 2 === 0) ? k : (N - 1 - k);
+                    let rr = flipR ? (N - 1 - r) : r;
+                    let cc = c;
+                    full.push(transpose ? [cc, rr] : [rr, cc]);
+                }
+            }
+            const numPaths = Math.min(DOT_COLORS.length, N);
+            const baseLen = Math.floor((N * N) / numPaths);
+            const res = [];
+            let idx = 0;
+            for (let i = 0; i < numPaths; i++) {
+                const end = (i === numPaths - 1) ? full.length : idx + baseLen;
+                res.push(full.slice(idx, end));
+                idx = end;
+            }
+            return res;
+        }
+
+        /**
+         * =====================================================================
+         * 4. SUBTLE MINIMALIST WEB AUDIO SYNTHESIZER (Soft Tactile Clicks)
+         * =====================================================================
+         */
+        class MinimalAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playStep(stepIndex = 0) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                const freq = 320 + Math.min(stepIndex, 14) * 18;
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.035, now);
+                gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            }
+
+            playConnect() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                [523.25, 659.25].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.055);
+                    gain.gain.setValueAtTime(0.065, now + i * 0.055);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.16);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.055);
+                    osc.stop(now + i * 0.055 + 0.17);
+                });
+            }
+
+            playWin() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.075);
+                    gain.gain.setValueAtTime(0.075, now + i * 0.075);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.32);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.075);
+                    osc.stop(now + i * 0.075 + 0.34);
+                });
+            }
+        }
+
+        const sfx = new MinimalAudio();
+
+        /**
+         * =====================================================================
+         * 5. GAME ENGINE & INTERACTION CONTROLLER
+         * =====================================================================
+         */
+        const state = {
+            mode: 'curated',          // 'curated' | 'random'
+            curatedIndex: 0,          // 0 .. CLEAN_LEVELS.length - 1
+            randomSize: 6,
+            randomCounter: 1,
+            clearedCurated: new Set(),
+
+            level: null,              // Active level object { size, paths, tier }
+            gridSize: 5,
+            numColors: 5,
+            dots: [],                 // Array of { colorIdx, a: [r,c], b: [r,c], solution: [[r,c]...] }
+            dotMap: [],               // N×N -> colorIdx or -1
+            userPaths: [],            // Array of [[r,c], ...] per colorIdx
+
+            activeColor: -1,          // Currently dragged color index (-1 if none)
+            dragMoved: false,
+            moves: 0,
+            isCleared: false,
+
+            // Subtle pulse animation per color when newly connected
+            pulseAnims: {},           // colorIdx -> timestamp
+            hintAnims: {},            // colorIdx -> timestamp
+        };
+
+        // Load saved progress & preferences safely
+        try {
+            const savedCleared = JSON.parse(localStorage.getItem('connecting_dots_cleared') || '[]');
+            savedCleared.forEach(idx => state.clearedCurated.add(idx));
+            const savedTheme = localStorage.getItem('connecting_dots_theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.remove('light');
+                document.documentElement.classList.add('dark');
+            }
+        } catch (e) { /* Ignore storage errors in sandboxed iframes */ }
+
+        const canvas = document.getElementById('puzzle-canvas');
+        const ctx = canvas.getContext('2d');
+        const boardWrapper = document.getElementById('board-wrapper');
+        const boardContainer = document.getElementById('board-container');
+        const boardToast = document.getElementById('board-toast');
+
+        let toastTimer = null;
+        let animFrameId = null;
+        let boardPixelSize = 320;
+        let cellSize = 64;
+
+        function loadCuratedLevel(index) {
+            state.mode = 'curated';
+            state.curatedIndex = Math.max(0, Math.min(CLEAN_LEVELS.length - 1, index));
+            initBoardFromLevel(CLEAN_LEVELS[state.curatedIndex]);
+        }
+
+        function loadRandomLevel(size = state.randomSize) {
+            state.mode = 'random';
+            state.randomSize = size;
+            const generated = generateRandomPuzzle(size);
+            initBoardFromLevel(generated);
+        }
+
+        function initBoardFromLevel(levelObj) {
+            state.level = levelObj;
+            const N = levelObj.size;
+            state.gridSize = N;
+            state.numColors = levelObj.paths.length;
+            state.dots = [];
+            state.dotMap = Array.from({ length: N }, () => Array(N).fill(-1));
+            state.userPaths = Array.from({ length: state.numColors }, () => []);
+            state.activeColor = -1;
+            state.moves = 0;
+            state.isCleared = false;
+            state.pulseAnims = {};
+            state.hintAnims = {};
+
+            levelObj.paths.forEach((solPath, colorIdx) => {
+                const start = solPath[0];
+                const end = solPath[solPath.length - 1];
+                state.dots.push({
+                    colorIdx,
+                    a: start,
+                    b: end,
+                    solution: solPath.map(pt => [pt[0], pt[1]])
+                });
+                state.dotMap[start[0]][start[1]] = colorIdx;
+                state.dotMap[end[0]][end[1]] = colorIdx;
+            });
+
+            hideWinModal();
+            hideToast();
+            updateHeaderAndStats();
+            resizeCanvas();
+            requestRender();
+        }
+
+        /**
+         * Path State Helpers
+         */
+        function isColorConnected(colorIdx) {
+            const path = state.userPaths[colorIdx];
+            if (!path || path.length < 2) return false;
+            const dot = state.dots[colorIdx];
+            const first = path[0];
+            const last = path[path.length - 1];
+            const matchForward = (first[0] === dot.a[0] && first[1] === dot.a[1] && last[0] === dot.b[0] && last[1] === dot.b[1]);
+            const matchBackward = (first[0] === dot.b[0] && first[1] === dot.b[1] && last[0] === dot.a[0] && last[1] === dot.a[1]);
+            return matchForward || matchBackward;
+        }
+
+        function computeStats() {
+            const N = state.gridSize;
+            const occupied = Array.from({ length: N }, () => Array(N).fill(false));
+
+            // Fixed dots always occupy their own cells visually, or count cells covered by dots + paths:
+            // Standard Flow rule: Grid fill % counts cells that contain either a dot or a path segment!
+            // Actually, counting only path cells + initial dot cells gives smooth 0% -> 100%, OR counting path cells out of N*N:
+            // Let's check: when board is empty, 0 paths are drawn -> "채움 0%" is cleanest and most intuitive!
+            // And when all paths cover every cell on the board, path cells == N * N -> "채움 100%"!
+            let pathCells = 0;
+            let connectedPairs = 0;
+
+            for (let cIdx = 0; cIdx < state.numColors; cIdx++) {
+                if (isColorConnected(cIdx)) connectedPairs++;
+                for (const [r, c] of state.userPaths[cIdx]) {
+                    if (!occupied[r][c]) {
+                        occupied[r][c] = true;
+                        pathCells++;
+                    }
+                }
+            }
+
+            const totalCells = N * N;
+            const fillPercent = Math.round((pathCells / totalCells) * 100);
+            return { connectedPairs, pathCells, totalCells, fillPercent };
+        }
+
+        function updateHeaderAndStats() {
+            const levelLabel = document.getElementById('current-level-label');
+            const gridBadge = document.getElementById('current-grid-badge');
+
+            if (state.mode === 'curated') {
+                levelLabel.textContent = `스테이지 ${state.curatedIndex + 1}`;
+            } else {
+                levelLabel.textContent = `무한 모드`;
+            }
+            gridBadge.textContent = `${state.gridSize}×${state.gridSize}`;
+
+            const { connectedPairs, fillPercent } = computeStats();
+            document.getElementById('stat-pairs').textContent = `${connectedPairs} / ${state.numColors}`;
+            document.getElementById('stat-fill').textContent = `${fillPercent}%`;
+            document.getElementById('stat-moves').textContent = `${state.moves}`;
+            document.getElementById('fill-progress-bar').style.width = `${fillPercent}%`;
+
+            // Navigation button states
+            const btnPrev = document.getElementById('btn-prev');
+            const btnNext = document.getElementById('btn-next');
+            if (state.mode === 'curated') {
+                btnPrev.disabled = state.curatedIndex === 0;
+                btnNext.disabled = state.curatedIndex === CLEAN_LEVELS.length - 1;
+            } else {
+                btnPrev.disabled = false;
+                btnNext.disabled = false;
+            }
+        }
+
+        function showToast(msg) {
+            boardToast.textContent = msg;
+            boardToast.style.opacity = '1';
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(hideToast, 2200);
+        }
+
+        function hideToast() {
+            boardToast.style.opacity = '0';
+        }
+
+        /**
+         * Pointer / Touch Path Drawing Mechanics
+         */
+        function getCellFromClientPos(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+            if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return null;
+            const c = Math.floor((x / rect.width) * state.gridSize);
+            const r = Math.floor((y / rect.height) * state.gridSize);
+            if (r < 0 || r >= state.gridSize || c < 0 || c >= state.gridSize) return null;
+            return [r, c];
+        }
+
+        function findPathOwnerAt(r, c) {
+            for (let cIdx = 0; cIdx < state.numColors; cIdx++) {
+                const p = state.userPaths[cIdx];
+                for (let idx = 0; idx < p.length; idx++) {
+                    if (p[idx][0] === r && p[idx][1] === c) {
+                        return { colorIdx: cIdx, stepIdx: idx };
+                    }
+                }
+            }
+            return null;
+        }
+
+        function handlePointerDown(clientX, clientY) {
+            if (state.isCleared) return;
+            const cell = getCellFromClientPos(clientX, clientY);
+            if (!cell) return;
+            const [r, c] = cell;
+
+            const dotColor = state.dotMap[r][c];
+            if (dotColor !== -1) {
+                // Starting on one of the two fixed endpoints: reset this color's path and start fresh from here
+                state.activeColor = dotColor;
+                state.userPaths[dotColor] = [[r, c]];
+                state.dragMoved = false;
+                sfx.playStep(0);
+                updateHeaderAndStats();
+                requestRender();
+                return;
+            }
+
+            // Or clicking on an existing path (tip or middle segment) to continue / trim from there!
+            const hit = findPathOwnerAt(r, c);
+            if (hit) {
+                state.activeColor = hit.colorIdx;
+                state.userPaths[hit.colorIdx] = state.userPaths[hit.colorIdx].slice(0, hit.stepIdx + 1);
+                state.dragMoved = false;
+                sfx.playStep(hit.stepIdx);
+                updateHeaderAndStats();
+                requestRender();
+            }
+        }
+
+        function handlePointerMove(clientX, clientY) {
+            if (state.activeColor === -1 || state.isCleared) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = Math.max(0, Math.min(rect.width - 0.01, clientX - rect.left));
+            const y = Math.max(0, Math.min(rect.height - 0.01, clientY - rect.top));
+            const targetC = Math.floor((x / rect.width) * state.gridSize);
+            const targetR = Math.floor((y / rect.height) * state.gridSize);
+
+            const path = state.userPaths[state.activeColor];
+            if (!path || path.length === 0) return;
+
+            let [currR, currC] = path[path.length - 1];
+            if (currR === targetR && currC === targetC) return;
+
+            // Interpolate fast pointer drags safely step-by-step (only orthogonal moves)
+            let guard = 0;
+            while ((currR !== targetR || currC !== targetC) && guard++ < 16) {
+                const dr = targetR - currR;
+                const dc = targetC - currC;
+
+                // Choose primary orthogonal step toward target
+                let stepR = currR;
+                let stepC = currC;
+                if (Math.abs(dr) >= Math.abs(dc)) {
+                    stepR += Math.sign(dr);
+                } else {
+                    stepC += Math.sign(dc);
+                }
+
+                const advanced = tryStepActivePath(stepR, stepC);
+                if (!advanced) {
+                    // If primary axis was blocked (e.g. another color's dot) and there's a secondary axis delta, try secondary
+                    if (dr !== 0 && dc !== 0) {
+                        let altR = currR, altC = currC;
+                        if (Math.abs(dr) >= Math.abs(dc)) altC += Math.sign(dc);
+                        else altR += Math.sign(dr);
+                        if (!tryStepActivePath(altR, altC)) break;
+                    } else {
+                        break;
+                    }
+                }
+                [currR, currC] = path[path.length - 1];
+            }
+        }
+
+        function tryStepActivePath(nr, nc) {
+            const cIdx = state.activeColor;
+            const path = state.userPaths[cIdx];
+            const [cr, cc] = path[path.length - 1];
+
+            // Must be strictly orthogonal
+            if (Math.abs(nr - cr) + Math.abs(nc - cc) !== 1) return false;
+
+            // 1. Check if moving backward onto our own path (smooth backtrack / self-loop truncate)
+            const selfIdx = path.findIndex(pt => pt[0] === nr && pt[1] === nc);
+            if (selfIdx !== -1) {
+                path.length = selfIdx + 1;
+                state.dragMoved = true;
+                sfx.playStep(path.length);
+                updateHeaderAndStats();
+                requestRender();
+                return true;
+            }
+
+            // 2. If active path is ALREADY connected to its partner dot, don't extend past the endpoint
+            // (Only backtracking handled above is allowed)
+            if (isColorConnected(cIdx)) {
+                return false;
+            }
+
+            // 3. Cannot pass through dots of OTHER colors
+            const dotAtTarget = state.dotMap[nr][nc];
+            if (dotAtTarget !== -1 && dotAtTarget !== cIdx) {
+                return false;
+            }
+
+            // 4. If crossing another color's path, neatly truncate the crossed path from the intersection onward!
+            for (let otherIdx = 0; otherIdx < state.numColors; otherIdx++) {
+                if (otherIdx === cIdx) continue;
+                const otherPath = state.userPaths[otherIdx];
+                const hitIdx = otherPath.findIndex(pt => pt[0] === nr && pt[1] === nc);
+                if (hitIdx !== -1) {
+                    // If it hit step 0 (which shouldn't happen since step 0 is a dot of another color), clear all; else keep 0..hitIdx-1
+                    otherPath.length = hitIdx;
+                    if (otherPath.length === 1) {
+                        // A single-cell stub on its starting dot has no visible line; clear it cleanly
+                        otherPath.length = 0;
+                    }
+                }
+            }
+
+            // 5. Extend active path
+            path.push([nr, nc]);
+            state.dragMoved = true;
+
+            if (isColorConnected(cIdx)) {
+                state.pulseAnims[cIdx] = performance.now();
+                sfx.playConnect();
+            } else {
+                sfx.playStep(path.length);
+            }
+
+            updateHeaderAndStats();
+            requestRender();
+            return true;
+        }
+
+        function handlePointerUp() {
+            if (state.activeColor === -1) return;
+
+            const cIdx = state.activeColor;
+            const path = state.userPaths[cIdx];
+
+            // Clean up single-dot stub if user just tapped a dot without moving
+            if (path.length === 1) {
+                path.length = 0;
+            } else if (state.dragMoved) {
+                state.moves++;
+            }
+
+            state.activeColor = -1;
+            state.dragMoved = false;
+            updateHeaderAndStats();
+            checkWinCondition();
+            requestRender();
+        }
+
+        function checkWinCondition() {
+            if (state.isCleared) return;
+            const { connectedPairs, pathCells, totalCells } = computeStats();
+
+            if (connectedPairs === state.numColors) {
+                if (pathCells === totalCells) {
+                    // Victory!
+                    state.isCleared = true;
+                    if (state.mode === 'curated') {
+                        state.clearedCurated.add(state.curatedIndex);
+                        try {
+                            localStorage.setItem('connecting_dots_cleared', JSON.stringify([...state.clearedCurated]));
+                        } catch (e) {}
+                    }
+                    sfx.playWin();
+                    setTimeout(showWinModal, 260);
+                } else {
+                    // All dots connected, but empty cells remain
+                    showToast('모든 점은 연결되었지만 빈 칸이 남아있어요');
+                }
+            }
+        }
+
+        /**
+         * Hint Feature: Auto-draws one unsolved (or incorrectly routed) color's exact full-board solution!
+         */
+        function applyHint() {
+            if (state.isCleared) return;
+
+            // Find first color whose current userPath does not match its exact solution (forward or reverse)
+            let targetColor = -1;
+
+            // Priority 1: A color that isn't connected yet
+            for (let cIdx = 0; cIdx < state.numColors; cIdx++) {
+                if (!isColorConnected(cIdx)) {
+                    targetColor = cIdx;
+                    break;
+                }
+            }
+
+            // Priority 2: All colors connected (or partially), find one that deviates from exact full-grid solution
+            if (targetColor === -1) {
+                for (let cIdx = 0; cIdx < state.numColors; cIdx++) {
+                    if (!doesPathMatchSolution(cIdx)) {
+                        targetColor = cIdx;
+                        break;
+                    }
+                }
+            }
+
+            if (targetColor === -1) return;
+
+            const sol = state.dots[targetColor].solution;
+
+            // Truncate any other color paths that overlap with this exact solution
+            for (const [sr, sc] of sol) {
+                for (let otherIdx = 0; otherIdx < state.numColors; otherIdx++) {
+                    if (otherIdx === targetColor) continue;
+                    const op = state.userPaths[otherIdx];
+                    const hit = op.findIndex(pt => pt[0] === sr && pt[1] === sc);
+                    if (hit !== -1) {
+                        op.length = hit;
+                        if (op.length === 1) op.length = 0;
+                    }
+                }
+            }
+
+            state.userPaths[targetColor] = sol.map(pt => [pt[0], pt[1]]);
+            state.moves++;
+            state.pulseAnims[targetColor] = performance.now();
+            state.hintAnims[targetColor] = performance.now();
+            sfx.playConnect();
+
+            updateHeaderAndStats();
+            requestRender();
+            checkWinCondition();
+        }
+
+        function doesPathMatchSolution(cIdx) {
+            const up = state.userPaths[cIdx];
+            const sol = state.dots[cIdx].solution;
+            if (up.length !== sol.length) return false;
+            const fwd = up.every((pt, i) => pt[0] === sol[i][0] && pt[1] === sol[i][1]);
+            if (fwd) return true;
+            const rev = up.every((pt, i) => pt[0] === sol[sol.length - 1 - i][0] && pt[1] === sol[sol.length - 1 - i][1]);
+            return rev;
+        }
+
+        /**
+         * =====================================================================
+         * 6. HIGH-DPI MINIMALIST CANVAS RENDERER
+         * =====================================================================
+         */
+        function resizeCanvas() {
+            const wrapperRect = boardWrapper.getBoundingClientRect();
+            const avail = Math.min(wrapperRect.width, wrapperRect.height);
+            // Subtract container padding (approx 24~28px)
+            const pad = window.innerWidth < 640 ? 22 : 30;
+            boardPixelSize = Math.max(220, Math.floor(avail - pad));
+
+            const dpr = window.devicePixelRatio || 1;
+            canvas.style.width = `${boardPixelSize}px`;
+            canvas.style.height = `${boardPixelSize}px`;
+            canvas.width = Math.round(boardPixelSize * dpr);
+            canvas.height = Math.round(boardPixelSize * dpr);
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            cellSize = boardPixelSize / state.gridSize;
+            requestRender();
+        }
+
+        function requestRender() {
+            if (animFrameId) return;
+            animFrameId = requestAnimationFrame(renderBoard);
+        }
+
+        function renderBoard(now = performance.now()) {
+            animFrameId = null;
+            const N = state.gridSize;
+            const cs = cellSize;
+            const isDark = document.documentElement.classList.contains('dark');
+
+            const bgBoard = isDark ? '#202226' : '#FFFFFF';
+            const gridLineColor = isDark ? '#2C2F36' : '#ECECE8';
+            const borderColor = isDark ? '#32363E' : '#E2E2DD';
+
+            ctx.clearRect(0, 0, boardPixelSize, boardPixelSize);
+
+            // 1. Crisp Board Fill
+            ctx.fillStyle = bgBoard;
+            ctx.fillRect(0, 0, boardPixelSize, boardPixelSize);
+
+            // 2. Subtle Cell Tint for Connected Paths
+            for (let cIdx = 0; cIdx < state.numColors; cIdx++) {
+                const path = state.userPaths[cIdx];
+                if (path.length >= 2 && isColorConnected(cIdx)) {
+                    ctx.save();
+                    ctx.fillStyle = DOT_COLORS[cIdx % DOT_COLORS.length];
+                    ctx.globalAlpha = isDark ? 0.14 : 0.09;
+                    for (const [r, c] of path) {
+                        ctx.fillRect(c * cs, r * cs, cs, cs);
+                    }
+                    ctx.restore();
+                }
+            }
+
+            // 3. Hairline Grid Lines
+            ctx.strokeStyle = gridLineColor;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let i = 1; i < N; i++) {
+                const pos = Math.round(i * cs) + 0.5;
+                ctx.moveTo(pos, 0);
+                ctx.lineTo(pos, boardPixelSize);
+                ctx.moveTo(0, pos);
+                ctx.lineTo(boardPixelSize, pos);
+            }
+            ctx.stroke();
+
+            // Outer hairline border
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(0.5, 0.5, boardPixelSize - 1, boardPixelSize - 1);
+
+            let needsNextFrame = false;
+
+            // 4. Smooth Rounded Connecting Lines
+            for (let cIdx = 0; cIdx < state.numColors; cIdx++) {
+                const path = state.userPaths[cIdx];
+                if (!path || path.length < 2) continue;
+
+                const color = DOT_COLORS[cIdx % DOT_COLORS.length];
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = cs * 0.34;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // Subtle highlight alpha if hinted recently
+                if (state.hintAnims[cIdx]) {
+                    const elapsed = now - state.hintAnims[cIdx];
+                    if (elapsed < 450) {
+                        needsNextFrame = true;
+                        const boost = Math.sin((elapsed / 450) * Math.PI) * 0.08;
+                        ctx.lineWidth = cs * (0.34 + boost);
+                    } else {
+                        delete state.hintAnims[cIdx];
+                    }
+                }
+
+                ctx.beginPath();
+                for (let i = 0; i < path.length; i++) {
+                    const cx = (path[i][1] + 0.5) * cs;
+                    const cy = (path[i][0] + 0.5) * cs;
+                    if (i === 0) ctx.moveTo(cx, cy);
+                    else ctx.lineTo(cx, cy);
+                }
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 5. Active Path Tip Halo (Subtle tactile indicator while dragging)
+            if (state.activeColor !== -1) {
+                const activePath = state.userPaths[state.activeColor];
+                if (activePath && activePath.length > 0) {
+                    const [tr, tc] = activePath[activePath.length - 1];
+                    const tx = (tc + 0.5) * cs;
+                    const ty = (tr + 0.5) * cs;
+                    ctx.save();
+                    ctx.fillStyle = DOT_COLORS[state.activeColor % DOT_COLORS.length];
+                    ctx.globalAlpha = 0.2;
+                    ctx.beginPath();
+                    ctx.arc(tx, ty, cs * 0.38, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // 6. Fixed Endpoint Dots
+            const baseDotRadius = cs * 0.28;
+            for (let cIdx = 0; cIdx < state.numColors; cIdx++) {
+                const dot = state.dots[cIdx];
+                const color = DOT_COLORS[cIdx % DOT_COLORS.length];
+                const connected = isColorConnected(cIdx);
+
+                let scale = 1;
+                if (state.pulseAnims[cIdx]) {
+                    const elapsed = now - state.pulseAnims[cIdx];
+                    if (elapsed < 320) {
+                        needsNextFrame = true;
+                        scale = 1 + Math.sin((elapsed / 320) * Math.PI) * 0.22;
+                    } else {
+                        delete state.pulseAnims[cIdx];
+                    }
+                }
+
+                [dot.a, dot.b].forEach(([r, c]) => {
+                    const cx = (c + 0.5) * cs;
+                    const cy = (r + 0.5) * cs;
+
+                    ctx.save();
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, baseDotRadius * scale, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Tiny clean inner center dot when connected for minimalist visual confirmation
+                    if (connected) {
+                        ctx.fillStyle = bgBoard;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, baseDotRadius * 0.28 * scale, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                });
+            }
+
+            if (needsNextFrame) {
+                requestRender();
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 7. MODALS, THEME, AND UI EVENT BINDINGS
+         * =====================================================================
+         */
+        const winModal = document.getElementById('win-modal');
+        const levelModal = document.getElementById('level-modal');
+
+        function showWinModal() {
+            const winTitle = document.getElementById('win-title');
+            const winSubtitle = document.getElementById('win-subtitle');
+            const btnWinNext = document.getElementById('btn-win-next');
+
+            if (state.mode === 'curated') {
+                winTitle.textContent = `스테이지 ${state.curatedIndex + 1} 클리어`;
+                if (state.curatedIndex < CLEAN_LEVELS.length - 1) {
+                    btnWinNext.textContent = '다음 스테이지';
+                } else {
+                    btnWinNext.textContent = '무한 모드 도전';
+                }
+            } else {
+                winTitle.textContent = `무한 퍼즐 클리어`;
+                btnWinNext.textContent = '새 랜덤 퍼즐';
+            }
+
+            winSubtitle.textContent = `이동 ${state.moves}회 · 빈 칸 없이 100% 완성`;
+            winModal.classList.add('open');
+        }
+
+        function hideWinModal() {
+            winModal.classList.remove('open');
+        }
+
+        function renderCuratedLevelsList() {
+            const container = document.getElementById('curated-levels-list');
+            container.innerHTML = '';
+
+            // Group levels by tier
+            const groups = new Map();
+            CLEAN_LEVELS.forEach((lvl, idx) => {
+                if (!groups.has(lvl.tier)) groups.set(lvl.tier, []);
+                groups.get(lvl.tier).push({ lvl, idx });
+            });
+
+            groups.forEach((items, tierName) => {
+                const section = document.createElement('div');
+                const header = document.createElement('div');
+                header.className = 'text-xs font-semibold mb-2';
+                header.style.color = 'var(--text-secondary)';
+                header.textContent = tierName;
+                section.appendChild(header);
+
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-5 gap-2';
+
+                items.forEach(({ idx }) => {
+                    const btn = document.createElement('button');
+                    const isCurrent = state.mode === 'curated' && state.curatedIndex === idx;
+                    const isDone = state.clearedCurated.has(idx);
+
+                    btn.className = (isCurrent ? 'btn-primary-minimal ' : 'btn-minimal ') +
+                        'h-10 rounded-xl text-xs font-semibold relative flex items-center justify-center';
+                    btn.textContent = `${idx + 1}`;
+
+                    if (isDone && !isCurrent) {
+                        const dot = document.createElement('span');
+                        dot.className = 'w-1.5 h-1.5 rounded-full absolute top-1.5 right-1.5';
+                        dot.style.backgroundColor = '#2DA44E';
+                        btn.appendChild(dot);
+                    }
+
+                    btn.addEventListener('click', () => {
+                        loadCuratedLevel(idx);
+                        closeLevelModal();
+                    });
+
+                    grid.appendChild(btn);
+                });
+
+                section.appendChild(grid);
+                container.appendChild(section);
+            });
+        }
+
+        function openLevelModal() {
+            renderCuratedLevelsList();
+            levelModal.classList.add('open');
+        }
+
+        function closeLevelModal() {
+            levelModal.classList.remove('open');
+        }
+
+        function syncThemeIcons() {
+            const isDark = document.documentElement.classList.contains('dark');
+            document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+            document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.contains('dark');
+            if (isDark) {
+                html.classList.remove('dark');
+                html.classList.add('light');
+            } else {
+                html.classList.remove('light');
+                html.classList.add('dark');
+            }
+            try {
+                localStorage.setItem('connecting_dots_theme', isDark ? 'light' : 'dark');
+            } catch (e) {}
+            syncThemeIcons();
+            requestRender();
+        }
+
+        function toggleSound() {
+            sfx.enabled = !sfx.enabled;
+            document.getElementById('icon-sound-on').classList.toggle('hidden', !sfx.enabled);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', sfx.enabled);
+        }
+
+        function bindEvents() {
+            // Pointer Events for unified Mouse & Touch dragging
+            canvas.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                if (canvas.setPointerCapture) {
+                    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+                }
+                handlePointerDown(e.clientX, e.clientY);
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (state.activeColor === -1) return;
+                e.preventDefault();
+                handlePointerMove(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('pointerup', () => {
+                handlePointerUp();
+            });
+
+            window.addEventListener('pointercancel', () => {
+                handlePointerUp();
+            });
+
+            // Top Bar Controls
+            document.getElementById('btn-open-levels').addEventListener('click', openLevelModal);
+            document.getElementById('btn-close-levels').addEventListener('click', closeLevelModal);
+            levelModal.addEventListener('click', (e) => {
+                if (e.target === levelModal) closeLevelModal();
+            });
+
+            document.getElementById('btn-random-quick').addEventListener('click', () => {
+                loadRandomLevel(state.mode === 'random' ? state.randomSize : state.gridSize);
+            });
+
+            document.querySelectorAll('.btn-rand-size').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const sz = parseInt(btn.getAttribute('data-rand-size'), 10);
+                    loadRandomLevel(sz);
+                    closeLevelModal();
+                });
+            });
+
+            document.getElementById('btn-theme').addEventListener('click', toggleTheme);
+            document.getElementById('btn-sound').addEventListener('click', toggleSound);
+
+            // Bottom Controls
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                state.userPaths = Array.from({ length: state.numColors }, () => []);
+                state.activeColor = -1;
+                state.moves = 0;
+                state.isCleared = false;
+                hideWinModal();
+                hideToast();
+                updateHeaderAndStats();
+                requestRender();
+            });
+
+            document.getElementById('btn-hint').addEventListener('click', applyHint);
+
+            document.getElementById('btn-prev').addEventListener('click', () => {
+                if (state.mode === 'curated') {
+                    if (state.curatedIndex > 0) loadCuratedLevel(state.curatedIndex - 1);
+                } else {
+                    loadRandomLevel(state.randomSize);
+                }
+            });
+
+            document.getElementById('btn-next').addEventListener('click', () => {
+                if (state.mode === 'curated') {
+                    if (state.curatedIndex < CLEAN_LEVELS.length - 1) loadCuratedLevel(state.curatedIndex + 1);
+                } else {
+                    loadRandomLevel(state.randomSize);
+                }
+            });
+
+            // Victory Modal Controls
+            document.getElementById('btn-win-replay').addEventListener('click', () => {
+                hideWinModal();
+                state.userPaths = Array.from({ length: state.numColors }, () => []);
+                state.moves = 0;
+                state.isCleared = false;
+                updateHeaderAndStats();
+                requestRender();
+            });
+
+            document.getElementById('btn-win-next').addEventListener('click', () => {
+                hideWinModal();
+                if (state.mode === 'curated') {
+                    if (state.curatedIndex < CLEAN_LEVELS.length - 1) {
+                        loadCuratedLevel(state.curatedIndex + 1);
+                    } else {
+                        loadRandomLevel(7);
+                    }
+                } else {
+                    loadRandomLevel(state.randomSize);
+                }
+            });
+
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        window.onload = function () {
+            // Verify curated levels integrity
+            CLEAN_LEVELS.forEach((lvl, idx) => validateLevelData(lvl, idx));
+            syncThemeIcons();
+            bindEvents();
+            loadCuratedLevel(0);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#090d16" />
+  <title>오픈월드 미스터 두 × 디그더그 (Mr. Do! & Dig Dug 10×10)</title>
+  <link rel="stylesheet" href="./mrdo.css" />
+  <script src="./mrdo.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- 1. Top HUD -->
+    <header class="top-hud">
+      <a href="./index.html" class="nav-btn" id="btnLauncher" title="미니게임 런처로 복귀">
+        🏠 런처
+      </a>
+
+      <div class="score-cluster">
+        <div class="score-item">
+          <span class="score-lbl">SCORE</span>
+          <span class="score-val" id="hudScore">0</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="score-item">
+          <span class="score-lbl">BEST</span>
+          <span class="score-val gold" id="hudBest">0</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="extra-bar" title="보너스 케익으로 알파벳 몬스터를 소환해 EXTRA 완성 시 대량 보너스!">
+          <span class="extra-char" id="extE">E</span>
+          <span class="extra-char" id="extX">X</span>
+          <span class="extra-char" id="extT">T</span>
+          <span class="extra-char" id="extR">R</span>
+          <span class="extra-char" id="extA">A</span>
+        </div>
+      </div>
+
+      <div class="hud-btns">
+        <button type="button" class="nav-btn warp-btn" id="btnWarp30" title="ST.1~29 개방 + 스킬 2종 장착 상태로 ST.30 보스전 즉시 테스트">🧪 ST.30</button>
+        <button type="button" class="icon-btn" id="btnMute" title="BGM 및 효과음 켜기/끄기 (M)">🔊</button>
+        <button type="button" class="icon-btn" id="btnPause" title="일시정지 및 도움말 (P)">⏸️</button>
+      </div>
+    </header>
+
+    <!-- 2. Sub Status Strip -->
+    <div class="sub-strip">
+      <div class="strip-left">
+        <span class="pill-stat one-life" id="hudLives" title="사망 시 처음부터 완전히 새로 시작합니다">🤡 단판 도전</span>
+        <span class="pill-stat ball-ready" id="hudBall">🔮 파워볼 READY</span>
+        <span class="relic-badges-wrap" id="hudRelics"></span>
+      </div>
+      <div class="strip-right">
+        <span class="pill-stat" id="hudSector">📍 ST.1 (1,1)</span>
+        <span class="pill-stat" id="hudConquest">🗺️ 정복 0% (0/470)</span>
+      </div>
+    </div>
+
+    <!-- 3. Seamless Open-World Viewport + 10x10 Minimap -->
+    <main class="viewport-wrap" id="viewportWrap">
+      <canvas id="gameCanvas" width="416" height="480"></canvas>
+
+      <div class="stage-toast" id="stageToast">ST.1 칸 (1, 1) 진입! 스포너 가동!</div>
+
+      <div class="minimap-card" id="minimapCard" title="터치/클릭하면 미니맵 크기를 확대·축소합니다">
+        <div class="minimap-hdr">
+          <span>10×10 WORLD</span>
+          <span id="miniPct">0/100</span>
+        </div>
+        <canvas id="minimapCanvas" width="80" height="80"></canvas>
+      </div>
+    </main>
+
+    <!-- 4. Bottom Controller Deck -->
+    <section class="control-bar">
+      <div class="dpad-wrap" id="dpadWrap">
+        <button type="button" class="dpad-btn dpad-up" data-dir="UP" aria-label="위">▲</button>
+        <button type="button" class="dpad-btn dpad-left" data-dir="LEFT" aria-label="왼쪽">◀</button>
+        <button type="button" class="dpad-btn dpad-down" data-dir="DOWN" aria-label="아래">▼</button>
+        <button type="button" class="dpad-btn dpad-right" data-dir="RIGHT" aria-label="오른쪽">▶</button>
+      </div>
+
+      <div class="ctrl-mid-hint">
+        <div class="legend-dots">
+          <span class="ldot"><i class="dot-locked"></i>잠긴벽</span>
+          <span class="ldot"><i class="dot-open"></i>열린벽</span>
+          <span class="ldot"><i class="dot-boss"></i>보스/보너스</span>
+        </div>
+        <span>적 전멸 시 지그재그 다음 벽 개방</span>
+        <span>상위 20% 사과 8개 · 10칸마다 미니보스</span>
+      </div>
+
+      <button type="button" class="fire-btn" id="btnFire">
+        <span class="fire-icon">🔮</span>
+        <span class="fire-lbl" id="fireBtnLbl">파워볼</span>
+        <span class="fire-sub">SPACE / Z</span>
+      </button>
+    </section>
+
+    <!-- Start / Pause Modal -->
+    <div class="modal-backdrop open" id="startModal">
+      <div class="modal-box">
+        <span class="modal-badge">1982 UNIVERSAL ARCADE · 10×10 SNAKE ROGUELIKE</span>
+        <h1 class="modal-title" id="startModalTitle">오픈월드 미스터 두!</h1>
+        <p class="modal-desc" id="startModalDesc">
+          10×10(총 100스테이지) 지하 세계를 지그재그(뱀 모양) 순서로 돌파하며 정복하세요!
+        </p>
+
+        <div class="guide-list">
+          <div>• <strong>스테이지 벽 봉쇄 &amp; 지그재그 개방:</strong> 현재 칸의 <strong>스포너 적을 전멸시키면 다음 진행 방향 벽만 개방</strong>됩니다! (우측 ▶ → 아래 ▼ → 좌측 ◀ → 아래 ▼ 반복)</div>
+          <div>• <strong>상위 20% 사과 8개 &amp; ST.10·20 스킬 카드:</strong> 각 칸 최상단 3줄에 사과 8개가 배치됩니다. <strong>ST.10</strong> 및 <strong>ST.20(미선택 2종 + 💪천하장사)</strong> 보스 처치 시 3택 1 스킬 카드를 획득합니다.</div>
+          <div>• <strong>ST.30 보스 처치 → 디그더그(Dig Dug) 대전환:</strong> <strong>ST.30 미니 보스 처치 즉시</strong> ST.31~100 구간이 <strong>4단 지층·에어펌프(4단계 폭파)·푸카 &amp; 파이가(가로 불꽃)·보너스 케익(EXTRA 연동)</strong> 모드로 전환됩니다!</div>
+          <div>• <strong>단판 도전 &amp; 테스트 워프:</strong> 사망 시 <strong>ST.1 (1,1) 미스터 두 초기 상태</strong>로 리셋되며, 상단 <strong>🧪 ST.30</strong> 버튼으로 보스전과 모드 전환을 즉시 검증할 수 있습니다.</div>
+        </div>
+
+        <button type="button" class="primary-cta" id="btnStartPlay">아케이드 도전 시작 ▶</button>
+        <button type="button" class="secondary-cta is-hidden" id="btnResumePlay">게임 계속하기 ↻</button>
+      </div>
+    </div>
+
+    <!-- ST.10 & ST.20 Mini-Boss 3-Choice Skill Card Modal -->
+    <div class="modal-backdrop" id="relicModal">
+      <div class="modal-box">
+        <span class="modal-badge badge-relic" id="relicModalBadge">👑 BOSS DEFEATED · ROGUELIKE SKILL</span>
+        <h2 class="modal-title" id="relicModalTitle">파워업 스킬 카드 선택!</h2>
+        <p class="modal-desc" id="relicModalDesc">
+          미니 보스를 격파했습니다! 이번 도전에 영구 적용할 능력을 <strong>1가지</strong> 선택하세요.
+        </p>
+
+        <div class="relic-cards" id="relicCardsContainer"></div>
+      </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div class="modal-backdrop" id="endModal">
+      <div class="modal-box">
+        <div class="record-tag" id="newRecordTag">🏆 신기록 달성!</div>
+        <span class="modal-badge badge-victory" id="endBadge">ALL CLEAR VICTORY!</span>
+        <h2 class="modal-title" id="endTitle">🎉 10×10 월드 완전 정복!</h2>
+        <p class="modal-desc" id="endReason">10×10 오픈월드 탐험 기록입니다.</p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-card-lbl">최종 점수</div>
+            <div class="stat-card-val val-gold" id="endScore">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-lbl">최대 정복률 (최고기록)</div>
+            <div class="stat-card-val val-green" id="endConquest">100%</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-lbl">처치한 스포너 적</div>
+            <div class="stat-card-val val-cyan" id="endKills">470 / 470</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-lbl">정복 완료 섹터 / 체리</div>
+            <div class="stat-card-val" id="endSectors">100칸</div>
+          </div>
+        </div>
+
+        <button type="button" class="primary-cta" id="btnRestart">처음부터 새 도전 ▶</button>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>
