@@ -10,21 +10,50 @@
   const WORLD_SECS_X = 10;
   const WORLD_SECS_Y = 10;
   const TOTAL_SECTORS = WORLD_SECS_X * WORLD_SECS_Y; // 100 stages
+  const PLAYABLE_SECTORS = 60; // ST.1~60 active, ST.61~100 empty
   const APPLES_PER_SECTOR = 8; // Placed in top 20% rows (local row 0..2)
 
-  // Row-based Spawner & Bonus Enemy Quotas: Row 0 -> 3, Row 1 -> 4, Row 2..9 -> 5 (Total = 470)
   function getRowQuota(sy) {
     if (sy === 0) return 3;
     if (sy === 1) return 4;
     return 5;
   }
 
+  function getBoulderStageSpec(stageNum) {
+    const specs = {
+      41: { gems: 6,  rocks: 7,  enemies: 0 },
+      42: { gems: 7,  rocks: 9,  enemies: 0 },
+      43: { gems: 8,  rocks: 11, enemies: 0 },
+      44: { gems: 8,  rocks: 12, enemies: 1 },
+      45: { gems: 9,  rocks: 13, enemies: 2 },
+      46: { gems: 9,  rocks: 14, enemies: 2 },
+      47: { gems: 10, rocks: 15, enemies: 3 },
+      48: { gems: 10, rocks: 16, enemies: 3 },
+      49: { gems: 11, rocks: 17, enemies: 4 },
+      50: { gems: 12, rocks: 18, enemies: 4 }
+    };
+    return specs[stageNum] || { gems: 8, rocks: 12, enemies: 0 };
+  }
+
+  function getStageEnemyQuota(sy, stageNum) {
+    if (stageNum > PLAYABLE_SECTORS) return 0; // ST.61~100 empty
+    if (stageNum >= 41 && stageNum <= 50) {
+      return getBoulderStageSpec(stageNum).enemies;
+    }
+    return getRowQuota(sy);
+  }
+
   const TOTAL_SPAWNER_ENEMIES = (function () {
     let sum = 0;
     for (let sy = 0; sy < WORLD_SECS_Y; sy++) {
-      sum += getRowQuota(sy) * WORLD_SECS_X;
+      for (let sx = 0; sx < WORLD_SECS_X; sx++) {
+        const st = (sy % 2 === 0)
+          ? (sy * WORLD_SECS_X + sx + 1)
+          : (sy * WORLD_SECS_X + (WORLD_SECS_X - 1 - sx) + 1);
+        sum += getStageEnemyQuota(sy, st);
+      }
     }
-    return sum; // 3*10 + 4*10 + 5*80 = 470
+    return sum; // ST.1~40 (170) + ST.41~50 (19) + ST.51~60 (50) = 239
   })();
 
   const WORLD_COLS = SEC_COLS * WORLD_SECS_X; // 120 tiles
@@ -48,7 +77,7 @@
   const BALL_SPEED        = 9.0 * TILE;
   const APPLE_FALL_SPEED  = 7.6 * TILE;
 
-  // Skill Card Definitions (ST.10 Pool: 3 base skills / ST.20 Pool: 2 remaining + STRONGMAN)
+  // Skill Card Definitions (ST.5 Pool: 3 base skills / ST.15 Pool: 2 remaining + STRONGMAN)
   const RELIC_META = {
     TURBO_DRILL: {
       code: 'TURBO_DRILL',
@@ -62,7 +91,7 @@
       icon: '🛡️',
       name: '비상 보호막',
       short: '보호막',
-      desc: '<strong>섹터(칸)당 1회</strong> 적 충돌 및 파이가 불꽃 브레스를 방어하고 1.2초 무적 부여 (다른 칸 이동 시 재충전)'
+      desc: '<strong>섹터(칸)당 1회</strong> 적 충돌·파이가 불꽃·봄버맨 폭탄 폭발을 방어하고 1.2초 무적 부여 (다른 칸 이동 시 재충전)'
     },
     FAST_CHARGE: {
       code: 'FAST_CHARGE',
@@ -79,11 +108,12 @@
       desc: '가로로 놓인 <strong>사과를 연속 두 개까지</strong> 한꺼번에 밀어낼 수 있음'
     }
   };
-  const STAGE10_POOL = ['TURBO_DRILL', 'SHIELD', 'FAST_CHARGE'];
+  const STAGE5_POOL = ['TURBO_DRILL', 'SHIELD', 'FAST_CHARGE'];
 
   const T_TUNNEL = 0;
   const T_DIRT   = 1;
   const T_CHERRY = 2;
+  const T_GEM    = 3;
 
   const DIRS = {
     UP:    { dx: 0,  dy: -1, code: 'UP',    opp: 'DOWN'  },
@@ -566,6 +596,264 @@
       dx.fillRect(25, 25, 2, 2);
       return dc;
     });
+
+    buildBoulderSprites();
+    buildBomberSprites();
+  }
+
+  function buildBomberSprites() {
+    // Classic White Bomberman (Magenta antenna, white helmet, pink visor face, blue suit, pink hands/boots)
+    const bm1 = [
+      ".......MM.......",
+      "......MMMM......",
+      "....WWWWWWWW....",
+      "...WWWWWWWWWW...",
+      "..WWFFFFFFFFWW..",
+      "..WWFFKFFKFFWW..",
+      "..WWFFKFFKFFWW..",
+      "...WWWWWWWWWW...",
+      "..PPBBBBBBBBPP..",
+      ".PPPBBBBBBBBPPP.",
+      "....KKKKKKKK....",
+      "....BBBYYBBB....",
+      "...BBBB..BBBB...",
+      "..PPPP....PPPP..",
+      "..MMMM....MMMM..",
+      "................"
+    ];
+    const bm2 = [
+      ".......MM.......",
+      "......MMMM......",
+      "....WWWWWWWW....",
+      "...WWWWWWWWWW...",
+      "..WWFFFFFFFFWW..",
+      "..WWFFKFFKFFWW..",
+      "..WWFFFFFFFFWW..",
+      "...WWWWWWWWWW...",
+      "...PBBBBBBBBP...",
+      "..PPBBBBBBBBPP..",
+      "....KKKKKKKK....",
+      "....BBBYYBBB....",
+      "....BBB..BBB....",
+      "...MMMM..MMMM...",
+      "................",
+      "................"
+    ];
+    SPRITES.bomber = [makeSprite(bm1, 2), makeSprite(bm2, 2)];
+
+    // Classic Time Bomb (2-frame sparking fuse)
+    const bmb1 = [
+      ".........YY.....",
+      "........OYYO....",
+      ".......SS.......",
+      "......SSSS......",
+      "....KKKKKKKK....",
+      "...KKWWKKKKKK...",
+      "..KKWWKKKKKKKK..",
+      "..KKWKKKKKKKKK..",
+      "..KKKKKKKKKKKK..",
+      "..KKKKKKKKKKKK..",
+      "..KKKKKKKKSSKK..",
+      "...KKKKKKSSKK...",
+      "....KKKKKKKK....",
+      "................",
+      "................",
+      "................"
+    ];
+    const bmb2 = [
+      "........RYYR....",
+      ".........OO.....",
+      ".......SS.......",
+      "......SSSS......",
+      "....KKKKKKKK....",
+      "...KKWWKKKKKK...",
+      "..KKWWKKKKKKKK..",
+      "..KKWKKKKKKKKK..",
+      "..KKKKKKKKKKKK..",
+      "..KKKKKKKKKKKK..",
+      "..KKKKKKKKSSKK..",
+      "...KKKKKKSSKK...",
+      "....KKKKKKKK....",
+      "................",
+      "................",
+      "................"
+    ];
+    const bombPal = {
+      'K': '#1e293b',
+      'S': '#475569',
+      'W': '#e2e8f0',
+      'Y': '#fde047',
+      'O': '#f97316',
+      'R': '#ef4444'
+    };
+    SPRITES.bomb = [makeSprite(bmb1, 2, bombPal), makeSprite(bmb2, 2, bombPal)];
+  }
+
+  function buildBoulderSprites() {
+    const mn1 = [
+      "....YYYYYYYY....",
+      "...YYYYCCYYYY...",
+      "..YYYYWWWWYYYY..",
+      "..SSOFFFFKKFOSS.",
+      "..SSOFFFKKFFOSS.",
+      "...OOFFFFFFOO...",
+      "..CCCCYYYYCCCC..",
+      ".CCCYYYYYYYYCCC.",
+      ".WW..CCCCCC..WW.",
+      "....CCCCCCCC....",
+      "...CCCC..CCCC...",
+      "..OOOO....OOOO..",
+      "..KKKK....KKKK..",
+      "................",
+      "................",
+      "................"
+    ];
+    const mn2 = [
+      "....YYYYYYYY....",
+      "...YYYYCCYYYY...",
+      "..YYYYWWWWYYYY..",
+      "..SSOFFFFKKFOSS.",
+      "..SSOFFFKKFFOSS.",
+      "...OOFFFFFFOO...",
+      "...CCCYYYYCCC...",
+      "..CCYYYYYYYYCC..",
+      "..WWCCCCCCCCWW..",
+      "....CCCCCCCC....",
+      "....CCC..CCC....",
+      "...OOOO..OOOO...",
+      "................",
+      "................",
+      "................",
+      "................"
+    ];
+    SPRITES.miner = [makeSprite(mn1, 2), makeSprite(mn2, 2)];
+
+    const ff1 = [
+      "....CC....CC....",
+      "...CYYC..CYYC...",
+      "..CCGGGGGGGGCC..",
+      ".CGGGGYYYYGGGGC.",
+      ".GGWWKGGGGWWKGG.",
+      ".GGYYYYGGGGYYGG.",
+      "..GGGGGGGGGGGG..",
+      ".CCGGYYYYYYGGCC.",
+      "CC.GGGGGGGGGG.CC",
+      "...GG.GGGG.GG...",
+      "..YY........YY..",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ];
+    const ff2 = [
+      ".....CC..CC.....",
+      "....CYYCCYYC....",
+      "..CCGGGGGGGGCC..",
+      ".CGGGGYYYYGGGGC.",
+      ".GGKWWGGGGKWWGG.",
+      ".GGGGYYYYGGGGGG.",
+      "..GGGGGGGGGGGG..",
+      "..CGGYYYYYYGGC..",
+      "...GGGGGGGGGG...",
+      "..GG..GGGG..GG..",
+      ".CC..........CC.",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ];
+    SPRITES.firefly = [makeSprite(ff1, 2), makeSprite(ff2, 2)];
+    SPRITES.fireflyFrozen = [
+      makeSprite(ff1, 2, { 'G': '#64748b', 'Y': '#cbd5e1', 'C': '#94a3b8' }),
+      makeSprite(ff2, 2, { 'G': '#475569', 'Y': '#94a3b8', 'C': '#64748b' })
+    ];
+
+    const rockMat = [
+      ".....SSSSSS.....",
+      "...SSWWWWSSSS...",
+      "..SSWWSSSSSSSS..",
+      ".SSWSSSSSSSSKSS.",
+      ".SSSSSSSSSSKKSS.",
+      ".SSSSSKKSSSSSSS.",
+      ".SSSSKSSSSSSSSS.",
+      ".SSSSSSSSSSSSKS.",
+      ".SSKSSSSSSSSKKS.",
+      "..SSKKSSSSSKKSS.",
+      "..SSSSSSSSSKSS..",
+      "...SSKKKKKKSS...",
+      ".....SSSSSS.....",
+      "................",
+      "................",
+      "................"
+    ];
+    const rockPal = { 'S': '#64748b', 'W': '#cbd5e1', 'K': '#334155' };
+    SPRITES.boulder = makeSprite(rockMat, 2, rockPal);
+    SPRITES.boulderLeft = makeSprite(rockMat.map(function (r) { return r.slice(0, 8) + "........"; }), 2, rockPal);
+    SPRITES.boulderRight = makeSprite(rockMat.map(function (r) { return "........" + r.slice(8); }), 2, rockPal);
+
+    const gem1 = [
+      ".......CC.......",
+      ".....CCWWCC.....",
+      "....CCWWWWCC....",
+      "...CCWWCCWWCC...",
+      "..CCWWCCCCWWCC..",
+      ".CCWWCCCCCCWWCC.",
+      "..CCCCCCCCCCCC..",
+      "...CCBBBBBBCC...",
+      "....CCBBBBCC....",
+      ".....CCBBCC.....",
+      "......CCCC......",
+      ".......CC.......",
+      "................",
+      "................",
+      "................",
+      "................"
+    ];
+    const gem2 = [
+      ".......WW.......",
+      ".....CCCCCC.....",
+      "....CCWWWWCC....",
+      "...CCCCWWCCCC...",
+      "..CCCCCCCCCCCC..",
+      ".CCCWWCCCCWWCCC.",
+      "..CCBBBBBBBBCC..",
+      "...CCBBBBBBCC...",
+      "....CCCCCCCC....",
+      ".....CCWWCC.....",
+      "......CCCC......",
+      ".......CC.......",
+      "................",
+      "................",
+      "................",
+      "................"
+    ];
+    SPRITES.gem = [
+      makeSprite(gem1, 2, { 'C': '#22d3ee', 'W': '#ffffff', 'B': '#0284c7' }),
+      makeSprite(gem2, 2, { 'C': '#34d399', 'W': '#ecfeff', 'B': '#059669' })
+    ];
+
+    const dc = document.createElement('canvas');
+    dc.width = TILE;
+    dc.height = TILE;
+    const dx = dc.getContext('2d');
+    dx.fillStyle = '#1e293b';
+    dx.fillRect(0, 0, TILE, TILE);
+    dx.fillStyle = '#334155';
+    dx.fillRect(0, 0, TILE, 2);
+    dx.fillRect(4, 10, 8, 2);
+    dx.fillRect(18, 20, 9, 2);
+    dx.fillStyle = '#0f172a';
+    dx.fillRect(0, 30, TILE, 2);
+    dx.fillRect(10, 15, 8, 2);
+    dx.fillStyle = '#38bdf8';
+    dx.fillRect(6, 6, 2, 2);
+    dx.fillRect(24, 24, 2, 2);
+    dx.fillStyle = '#94a3b8';
+    dx.fillRect(22, 8, 2, 2);
+    dx.fillRect(8, 23, 2, 2);
+    SPRITES.boulderDirtTile = dc;
   }
 
   /* =====================================================================
@@ -579,6 +867,8 @@
     let nextNoteTime = 0;
     let alphaMode = false;
     let digDugAudio = false;
+    let boulderAudio = false;
+    let bomberAudio = false;
     let playerWalkingAudio = false;
 
     function m2f(midi) {
@@ -599,6 +889,21 @@
     const ALPHA_STEPS = [
       [75, 48], [0, 48], [78, 51], [0, 51], [81, 54], [0, 54], [78, 51], [0, 51],
       [76, 49], [0, 49], [79, 52], [0, 52], [82, 55], [0, 55], [79, 52], [0, 52]
+    ];
+
+    const POPCORN_STEPS = [
+      [76, 52], [74, 52], [76, 57], [71, 52], [67, 48], [71, 52], [64, 45], [0, 45],
+      [76, 52], [74, 52], [76, 57], [71, 52], [67, 48], [71, 52], [64, 45], [0, 45],
+      [76, 52], [78, 54], [79, 55], [78, 54], [79, 55], [76, 52], [78, 54], [76, 52],
+      [78, 54], [74, 50], [76, 52], [74, 50], [76, 52], [72, 48], [76, 52], [0, 45]
+    ];
+
+    // Upbeat Bomberman-style arcade theme
+    const BOMBER_STEPS = [
+      [72, 48], [76, 55], [79, 52], [84, 55], [83, 47], [79, 55], [76, 50], [79, 55],
+      [74, 50], [77, 55], [81, 53], [86, 55], [84, 48], [79, 55], [76, 52], [0, 48],
+      [69, 45], [72, 52], [76, 48], [81, 52], [79, 43], [76, 50], [72, 48], [74, 50],
+      [76, 48], [79, 55], [84, 52], [83, 50], [81, 48], [79, 47], [74, 43], [0, 0]
     ];
 
     // Classic upbeat staccato Dig Dug walking melody (plays strictly while moving)
@@ -658,8 +963,8 @@
         return;
       }
 
-      const stepDur = alphaMode ? 0.12 : 0.132;
-      const seq = alphaMode ? ALPHA_STEPS : CANCAN_STEPS;
+      const stepDur = alphaMode ? 0.12 : (bomberAudio ? 0.118 : (boulderAudio ? 0.115 : 0.132));
+      const seq = alphaMode ? ALPHA_STEPS : (bomberAudio ? BOMBER_STEPS : (boulderAudio ? POPCORN_STEPS : CANCAN_STEPS));
 
       while (nextNoteTime < ctx.currentTime + 0.18) {
         const pair = seq[stepIdx % seq.length];
@@ -802,6 +1107,37 @@
         [523, 659, 784, 1046, 1318, 1568].forEach(function (n, i) {
           nowSfx(n, n * 1.02, 0.1, 'triangle', 0.13, i * 0.065);
         });
+      },
+      setBoulderMode: function (flag) {
+        if (boulderAudio !== flag) {
+          boulderAudio = flag;
+          stepIdx = 0;
+          if (ctx) nextNoteTime = ctx.currentTime + 0.02;
+        }
+      },
+      gem: function (chain) {
+        const notes = [587, 659, 740, 784, 880, 987, 1108, 1174];
+        const f = notes[Math.min(7, Math.max(0, chain - 1))];
+        nowSfx(f, f * 1.08, 0.075, 'triangle', 0.1, 0);
+        if (chain === 8) {
+          nowSfx(1174, 1568, 0.14, 'square', 0.12, 0.07);
+        }
+      },
+      setBomberMode: function (flag) {
+        if (bomberAudio !== flag) {
+          bomberAudio = flag;
+          stepIdx = 0;
+          if (ctx) nextNoteTime = ctx.currentTime + 0.02;
+        }
+      },
+      placeBomb: function () {
+        nowSfx(320, 180, 0.08, 'triangle', 0.11, 0);
+        nowSfx(480, 360, 0.06, 'square', 0.07, 0.04);
+      },
+      explodeBomb: function () {
+        nowSfx(165, 48, 0.28, 'sawtooth', 0.16, 0);
+        nowSfx(115, 38, 0.32, 'square', 0.14, 0.03);
+        nowSfx(240, 65, 0.22, 'triangle', 0.12, 0.06);
       }
     };
   })();
@@ -849,11 +1185,11 @@
   let deathTimer = 0;
   let animClock = 0;
 
-  // Roguelike Skill State (ST.10 & ST.20 boss rewards; completely reset on death)
+  // Roguelike Skill State (ST.5 & ST.15 boss rewards; completely reset on death)
   let ownedSkills = [];          // Ordered array of acquired skill codes
   let currentSkillChoices = [];  // Current 3 skill codes displayed in modal
-  let boss10RewardOffered = false;
-  let boss20RewardOffered = false;
+  let boss5RewardOffered = false;
+  let boss15RewardOffered = false;
   let shieldAvailable = false;   // Recharged whenever entering a different sector (1 hit per sector visit)
   let lastPlayerSectorIdx = -1;
 
@@ -868,6 +1204,9 @@
     moving: false,
     cherryChain: 0,
     cherryGrace: 0,
+    gemChain: 0,
+    gemGrace: 0,
+    pushCrackTimer: 0,
     invulnTimer: 0
   };
 
@@ -886,9 +1225,18 @@
     recharge: 0
   };
 
-  // Dig Dug Mode & Harpoon Air Pump State (ST.31 ~ ST.100 after ST.30 Boss Defeat)
+  // Dig Dug (ST.21~40), Boulder Dash (ST.41~50) & Bomberman Mode (ST.51~60)
   let digDugMode = false;
+  let boulderMode = false;
+  let bomberMode = false;
   let fireBtnHeld = false;
+  let activeBomb = null;   // { col, row, x, y, timer, maxTimer, playerOverlap }
+  let activeBlast = null;  // { id, cells: [{col, row, kind, dirCode}], timer, maxTimer }
+  let blastSeq = 0;
+
+  function hasBombAt(c, r) {
+    return (activeBomb !== null && activeBomb.col === c && activeBomb.row === r) ? activeBomb : null;
+  }
 
   const pump = {
     state: 'IDLE', // 'IDLE' | 'EXTENDING' | 'LATCHED'
@@ -1008,6 +1356,92 @@
     return arr;
   }
 
+  function setupBoulderSector(sec, ox, oy) {
+    const spec = getBoulderStageSpec(sec.stageNum);
+    sec.gemsTotal = spec.gems;
+
+    // 1) Carve starter cave galleries (wider & gentler in ST.41~43, tighter in ST.44~50)
+    if (sec.stageNum <= 43) {
+      for (let cx = ox + 2; cx <= ox + 9; cx++) {
+        setTile(cx, oy + 3, T_TUNNEL);
+        setTile(cx, oy + 8, T_TUNNEL);
+      }
+      for (let ry = oy + 3; ry <= oy + 11; ry++) {
+        setTile(ox + 6, ry, T_TUNNEL);
+      }
+    } else {
+      setTile(sec.spawnerCol - 1, sec.spawnerRow, T_TUNNEL);
+      setTile(sec.spawnerCol,     sec.spawnerRow, T_TUNNEL);
+      setTile(sec.spawnerCol + 1, sec.spawnerRow, T_TUNNEL);
+      for (let ry = oy + 5; ry <= oy + 11; ry++) {
+        setTile(sec.spawnerCol, ry, T_TUNNEL);
+      }
+    }
+
+    // Safe entry pocket for ST.41 (entered from top ST.40) and ST.42~50 (entered from left)
+    if (sec.stageNum === 41) {
+      setTile(ox + 3, oy + 1, T_TUNNEL);
+      setTile(ox + 3, oy + 2, T_TUNNEL);
+      setTile(ox + 3, oy + 3, T_TUNNEL);
+    } else {
+      setTile(ox + 1, oy + 7, T_TUNNEL);
+      setTile(ox + 2, oy + 7, T_TUNNEL);
+    }
+
+    // 2) Place Granite Boulders resting on solid dirt (skip local row 0 & outer cols 0,11)
+    const rockCandidates = [];
+    for (let lr = 1; lr <= 11; lr++) {
+      for (let lc = 1; lc <= 10; lc++) {
+        rockCandidates.push({ c: ox + lc, r: oy + lr });
+      }
+    }
+    shuffleArray(rockCandidates);
+    let placedRocks = 0;
+    for (let i = 0; i < rockCandidates.length && placedRocks < spec.rocks; i++) {
+      const rc = rockCandidates[i].c;
+      const rr = rockCandidates[i].r;
+      if (getTile(rc, rr) !== T_DIRT || getTile(rc, rr + 1) !== T_DIRT) continue;
+      if (hasAppleAt(rc, rr, null) || hasAppleAt(rc, rr - 1, null)) continue;
+
+      apples.push({
+        sx: sec.sx,
+        sy: sec.sy,
+        col: rc,
+        row: rr,
+        x: rc * TILE + TILE / 2,
+        y: rr * TILE + TILE / 2,
+        targetX: rc * TILE + TILE / 2,
+        state: 'IDLE',
+        isRock: true,
+        heldByPlayer: false,
+        timer: 0,
+        fallStartRow: rr,
+        crushedCount: 0
+      });
+      setTile(rc, rr, T_TUNNEL);
+      placedRocks++;
+    }
+
+    // 3) Place Emeralds / Gems in safe interior cells (cols 1..10, rows 2..13)
+    const gemCandidates = [];
+    for (let lr = 2; lr <= 13; lr++) {
+      for (let lc = 1; lc <= 10; lc++) {
+        gemCandidates.push({ c: ox + lc, r: oy + lr });
+      }
+    }
+    shuffleArray(gemCandidates);
+    let placedGems = 0;
+    for (let i = 0; i < gemCandidates.length && placedGems < spec.gems; i++) {
+      const gc = gemCandidates[i].c;
+      const gr = gemCandidates[i].r;
+      if (getTile(gc, gr) !== T_DIRT) continue;
+      if (sec.stageNum <= 43 && hasAppleAt(gc, gr - 1, null)) continue;
+      setTile(gc, gr, T_GEM);
+      placedGems++;
+    }
+    sec.gemsTotal = placedGems;
+  }
+
   function buildOpenWorld() {
     grid.fill(T_DIRT);
     bfsDist.fill(-1);
@@ -1028,30 +1462,37 @@
     clearedSectorCount = 0;
 
     for (let sy = 0; sy < WORLD_SECS_Y; sy++) {
-      const rowQuota = getRowQuota(sy); // Row 0 -> 3, Row 1 -> 4, Row 2..9 -> 5
-
       for (let sx = 0; sx < WORLD_SECS_X; sx++) {
         const idx = sy * WORLD_SECS_X + sx;
         const ox = sx * SEC_COLS;
         const oy = sy * SEC_ROWS;
         const spawnerCol = ox + 6;
-        const spawnerRow = oy + 8; // Shifted to oy+8 so oy+0..oy+3 stay solid dirt for top 20% apples!
+        const spawnerRow = oy + 8;
         const stageNum = getStageNumber(sx, sy);
         const nextTarget = getSnakeNextTarget(sx, sy);
-        const isBossStage = (stageNum % 10 === 0);
-        const bossTier = isBossStage ? (stageNum / 10) : 0; // 1..10 -> HP = bossTier + 1 (2..11)
+        const isEmptyStage = (stageNum > PLAYABLE_SECTORS);
+        const isBoulderStage = (stageNum >= 41 && stageNum <= 50);
+        const isBomberStage = (stageNum >= 51 && stageNum <= PLAYABLE_SECTORS);
+        const isBossStage = ((stageNum <= 40) || isBomberStage) && (stageNum % 5 === 0);
+        const bossTier = isBossStage ? (stageNum / 5) : 0;
+        const enemyQuota = getStageEnemyQuota(sy, stageNum);
         const biome = sy === 0 ? 0 : sy === 1 ? 1 : sy < 6 ? 2 : 3;
 
-        sectors.push({
+        const sec = {
           idx: idx,
           sx: sx,
           sy: sy,
           stageNum: stageNum,
           isBossStage: isBossStage,
+          isBoulderStage: isBoulderStage,
+          isBomberStage: isBomberStage,
+          isEmptyStage: isEmptyStage,
           bossTier: bossTier,
           nextTarget: nextTarget,
-          maxEnemies: rowQuota,
-          bonusCount: rowQuota, // Bonus monsters match row enemy quota (3 / 4 / 5)
+          maxEnemies: enemyQuota,
+          bonusCount: isEmptyStage ? 0 : getRowQuota(sy),
+          gemsTotal: 0,
+          gemsCollected: 0,
           spawnerCol: spawnerCol,
           spawnerRow: spawnerRow,
           biome: biome,
@@ -1063,10 +1504,27 @@
           cakeSpawned: false,
           cleared: false,
           shieldUsed: false
-        });
+        };
+        sectors.push(sec);
 
-        // 1) Carve Classic Internal Tunnel strictly in local rows 4..12 (oy+4..oy+12)
-        // This guarantees local rows 0..3 are 100% solid DIRT so apples in rows 0..2 NEVER immediately fall!
+        // ST.61 ~ 100: Blank empty stages (no dirt, no objects, open internal borders)
+        if (isEmptyStage) {
+          for (let lr = 0; lr < SEC_ROWS; lr++) {
+            for (let lc = 0; lc < SEC_COLS; lc++) {
+              setTile(ox + lc, oy + lr, T_TUNNEL);
+            }
+          }
+          unlockSnakeNextWall(sec);
+          continue;
+        }
+
+        // ST.41 ~ 50: Boulder Dash / Digger cavern layout
+        if (isBoulderStage) {
+          setupBoulderSector(sec, ox, oy);
+          continue;
+        }
+
+        // ST.1 ~ 40 (Mr. Do! & Dig Dug) & ST.51 ~ 60 (Bomberman on Dig Dug stage layout)
         setTile(spawnerCol - 1, spawnerRow, T_TUNNEL);
         setTile(spawnerCol,     spawnerRow, T_TUNNEL);
         setTile(spawnerCol + 1, spawnerRow, T_TUNNEL);
@@ -1081,9 +1539,7 @@
             setTile(cx, oy + 12, T_TUNNEL);
           }
         } else if (pattern === 1) {
-          for (let cx = ox + 4; cx <= ox + 7; cx++) {
-            setTile(cx, oy + 8, T_TUNNEL);
-          }
+          for (let cx = ox + 4; cx <= ox + 7; cx++) setTile(cx, oy + 8, T_TUNNEL);
           setTile(ox + 4, oy + 7, T_TUNNEL);
           setTile(ox + 7, oy + 9, T_TUNNEL);
         } else if (pattern === 2) {
@@ -1095,8 +1551,6 @@
           setTile(ox + 7, oy + 4, T_TUNNEL);
         }
 
-        // Starting sector (0, 0) starter runway at local row 3 (START_ROW = oy + 3)
-        // Kept in cols ox+1..ox+3 on row oy+3 and connected at oy+4, leaving cols ox+4..ox+11 on oy+3 solid dirt too!
         if (sx === START_SEC_X && sy === START_SEC_Y) {
           setTile(ox + 1, oy + 3, T_TUNNEL);
           setTile(ox + 1, oy + 4, T_TUNNEL);
@@ -1107,8 +1561,7 @@
           setTile(spawnerCol, oy + 4, T_TUNNEL);
         }
 
-        // 2) Place 8-Cherry Cluster ONLY in ST.1 ~ ST.30 (ST.31~100 Dig Dug stages omit cherries)
-        if (stageNum <= 30) {
+        if (stageNum <= 20) {
           const cherryLeft = Math.random() < 0.5 ? ox + 2 : ox + 8;
           const cherryTop  = Math.random() < 0.5 ? oy + 5 : oy + 8;
           for (let dy = 0; dy < 4; dy++) {
@@ -1123,22 +1576,16 @@
           }
         }
 
-        // 3) Place 8 Apples strictly inside Top 20% rows of the sector (local rows 0, 1, 2)
-        // Sort columns in random order and avoid stacking two apples directly vertically unless needed,
-        // ensuring every single apple rests on solid T_DIRT right below it!
         const colOrder = shuffleArray([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
         let placedApples = 0;
-
-        // Pass 1: 1 apple per column across up to 8 distinct columns in rows 0..2
         for (let ci = 0; ci < colOrder.length && placedApples < APPLES_PER_SECTOR; ci++) {
           const localCol = colOrder[ci];
           const ac = ox + localCol;
           const rowChoices = shuffleArray([0, 1, 2]);
-
           for (let ri = 0; ri < rowChoices.length; ri++) {
             const ar = oy + rowChoices[ri];
             if (getTile(ac, ar) !== T_DIRT) continue;
-            if (getTile(ac, ar + 1) !== T_DIRT) continue; // Solid dirt directly underneath -> zero instant fall!
+            if (getTile(ac, ar + 1) !== T_DIRT) continue;
             if (hasAppleAt(ac, ar, null)) continue;
 
             apples.push({
@@ -1150,6 +1597,7 @@
               y: ar * TILE + TILE / 2,
               targetX: ac * TILE + TILE / 2,
               state: 'IDLE',
+              isRock: false,
               heldByPlayer: false,
               timer: 0,
               fallStartRow: ar,
@@ -1161,7 +1609,6 @@
           }
         }
 
-        // Pass 2 (Fallback if < 8, placing bottom-up row 2 -> 0 so support stays valid)
         if (placedApples < APPLES_PER_SECTOR) {
           for (let lr = 2; lr >= 0 && placedApples < APPLES_PER_SECTOR; lr--) {
             for (let lc = 0; lc < SEC_COLS && placedApples < APPLES_PER_SECTOR; lc++) {
@@ -1180,6 +1627,7 @@
                 y: ar * TILE + TILE / 2,
                 targetX: ac * TILE + TILE / 2,
                 state: 'IDLE',
+                isRock: false,
                 heldByPlayer: false,
                 timer: 0,
                 fallStartRow: ar,
@@ -1226,7 +1674,7 @@
       // Up
       if (r > 0 && canCrossTileBoundary(c, r, c, r - 1)) {
         const ni = cur - WORLD_COLS;
-        if (bfsDist[ni] === -1 && grid[ni] === T_TUNNEL && !hasAppleAt(c, r - 1, null)) {
+        if (bfsDist[ni] === -1 && grid[ni] === T_TUNNEL && !hasAppleAt(c, r - 1, null) && !hasBombAt(c, r - 1)) {
           bfsDist[ni] = d + 1;
           bfsQueue[tail++] = ni;
         }
@@ -1234,7 +1682,7 @@
       // Down
       if (r + 1 < WORLD_ROWS && canCrossTileBoundary(c, r, c, r + 1)) {
         const ni = cur + WORLD_COLS;
-        if (bfsDist[ni] === -1 && grid[ni] === T_TUNNEL && !hasAppleAt(c, r + 1, null)) {
+        if (bfsDist[ni] === -1 && grid[ni] === T_TUNNEL && !hasAppleAt(c, r + 1, null) && !hasBombAt(c, r + 1)) {
           bfsDist[ni] = d + 1;
           bfsQueue[tail++] = ni;
         }
@@ -1242,7 +1690,7 @@
       // Left
       if (c > 0 && canCrossTileBoundary(c, r, c - 1, r)) {
         const ni = cur - 1;
-        if (bfsDist[ni] === -1 && grid[ni] === T_TUNNEL && !hasAppleAt(c - 1, r, null)) {
+        if (bfsDist[ni] === -1 && grid[ni] === T_TUNNEL && !hasAppleAt(c - 1, r, null) && !hasBombAt(c - 1, r)) {
           bfsDist[ni] = d + 1;
           bfsQueue[tail++] = ni;
         }
@@ -1250,7 +1698,7 @@
       // Right
       if (c + 1 < WORLD_COLS && canCrossTileBoundary(c, r, c + 1, r)) {
         const ni = cur + 1;
-        if (bfsDist[ni] === -1 && grid[ni] === T_TUNNEL && !hasAppleAt(c + 1, r, null)) {
+        if (bfsDist[ni] === -1 && grid[ni] === T_TUNNEL && !hasAppleAt(c + 1, r, null) && !hasBombAt(c + 1, r)) {
           bfsDist[ni] = d + 1;
           bfsQueue[tail++] = ni;
         }
@@ -1305,7 +1753,7 @@
   }
 
   function getConquestPct() {
-    return Math.min(100, Math.floor((spawnerKills / TOTAL_SPAWNER_ENEMIES) * 100));
+    return Math.min(100, Math.floor((clearedSectorCount / PLAYABLE_SECTORS) * 100));
   }
 
   function nextTargetExtraIdx() {
@@ -1367,13 +1815,34 @@
 
     const livesEl = document.getElementById('hudLives');
     if (livesEl) {
-      livesEl.textContent = digDugMode ? '🥽 디그더그 단판' : '🤡 단판 도전';
+      livesEl.textContent = bomberMode
+        ? '💣 봄버맨 단판'
+        : (boulderMode ? '⛏️ 볼더대시 단판' : (digDugMode ? '🥽 디그더그 단판' : '🤡 단판 도전'));
     }
 
     const fireIconEl = btnFire.querySelector('.fire-icon');
     btnFire.classList.toggle('digdug-mode', digDugMode);
 
-    if (digDugMode) {
+    if (bomberMode) {
+      if (fireIconEl) fireIconEl.textContent = '💣';
+      if (activeBomb) {
+        const remSec = Math.max(0.1, activeBomb.timer).toFixed(1);
+        domBall.className = 'pill-stat ball-wait';
+        domBall.textContent = '💣 폭발 ' + remSec + 's';
+        btnFire.classList.add('cooldown');
+        fireBtnLbl.textContent = remSec + 's';
+      } else if (freezeTimer > 0) {
+        domBall.className = 'pill-stat freeze-on';
+        domBall.textContent = '❄️ 적 정지 ' + freezeTimer.toFixed(1) + 's';
+        btnFire.classList.remove('cooldown');
+        fireBtnLbl.textContent = '폭탄 설치';
+      } else {
+        domBall.className = 'pill-stat ball-ready';
+        domBall.textContent = '💣 폭탄 READY (1/1)';
+        btnFire.classList.remove('cooldown');
+        fireBtnLbl.textContent = '폭탄 설치';
+      }
+    } else if (digDugMode) {
       if (fireIconEl) fireIconEl.textContent = '🎈';
       if (pump.state === 'LATCHED' && pump.targetEnemy) {
         const st = pump.targetEnemy.inflateStage || 1;
@@ -1398,25 +1867,27 @@
         fireBtnLbl.textContent = '에어펌프';
       }
     } else {
-      if (fireIconEl) fireIconEl.textContent = '🔮';
+      const wIcon = boulderMode ? '🔥' : '🔮';
+      const wName = boulderMode ? '화염탄' : '파워볼';
+      if (fireIconEl) fireIconEl.textContent = wIcon;
       if (freezeTimer > 0) {
         domBall.className = 'pill-stat freeze-on';
         domBall.textContent = '❄️ 적 정지 ' + freezeTimer.toFixed(1) + 's';
       } else if (ball.state === 'READY') {
         domBall.className = 'pill-stat ball-ready';
-        domBall.textContent = '🔮 파워볼 READY';
+        domBall.textContent = wIcon + ' ' + wName + ' READY';
       } else if (ball.state === 'FLYING') {
         domBall.className = 'pill-stat ball-wait';
-        domBall.textContent = '🔮 파워볼 비행중';
+        domBall.textContent = wIcon + ' ' + wName + ' 비행중';
       } else {
         const pctBall = Math.min(99, Math.floor(ball.recharge * 100));
         domBall.className = 'pill-stat ball-wait';
-        domBall.textContent = '🔮 충전 ' + pctBall + '%';
+        domBall.textContent = wIcon + ' 충전 ' + pctBall + '%';
       }
 
       const readyVisual = ball.state === 'READY';
       btnFire.classList.toggle('cooldown', !readyVisual);
-      fireBtnLbl.textContent = readyVisual ? '파워볼' : (ball.state === 'FLYING' ? '비행중' : '충전중');
+      fireBtnLbl.textContent = readyVisual ? wName : (ball.state === 'FLYING' ? '비행중' : '충전중');
     }
 
     const pCol = Math.floor(player.x / TILE);
@@ -1426,9 +1897,13 @@
     const curSec = sectors[psy * WORLD_SECS_X + psx];
     const stNum = getStageNumber(psx, psy);
 
-    domSector.textContent = (curSec && curSec.isBossStage)
-      ? ('👑 ST.' + stNum + ' (' + (psx + 1) + ',' + (psy + 1) + ')')
-      : ('📍 ST.' + stNum + ' (' + (psx + 1) + ',' + (psy + 1) + ')');
+    if (curSec && curSec.isBoulderStage) {
+      domSector.textContent = '💎 ST.' + stNum + ' (' + curSec.gemsCollected + '/' + curSec.gemsTotal + ')';
+    } else if (curSec && curSec.isBossStage) {
+      domSector.textContent = '👑 ST.' + stNum + ' (' + (psx + 1) + ',' + (psy + 1) + ')';
+    } else {
+      domSector.textContent = '📍 ST.' + stNum + ' (' + (psx + 1) + ',' + (psy + 1) + ')';
+    }
 
     renderSkillBadges();
 
@@ -1437,12 +1912,12 @@
       bestConquestPct = pct;
       saveRecords();
     }
-    domConquest.textContent = '🗺️ 정복 ' + pct + '% (' + spawnerKills + '/' + TOTAL_SPAWNER_ENEMIES + ')';
-    domMiniPct.textContent = clearedSectorCount + '/100';
+    domConquest.textContent = '🗺️ 정복 ' + pct + '% (' + clearedSectorCount + '/' + PLAYABLE_SECTORS + '칸)';
+    domMiniPct.textContent = clearedSectorCount + '/' + PLAYABLE_SECTORS;
   }
 
   /* =====================================================================
-     9. STAGE ACTIVATION, MINI-BOSS SPAWNING & ST.10/ST.20 SKILL MODAL
+     9. STAGE ACTIVATION, MINI-BOSS SPAWNING & ST.5/ST.15 SKILL MODAL
      ===================================================================== */
   const relicModalEl = document.getElementById('relicModal');
   const relicModalBadgeEl = document.getElementById('relicModalBadge');
@@ -1454,21 +1929,21 @@
     if (gameState !== 'PLAYING') return;
 
     if (bossTier === 1) {
-      boss10RewardOffered = true;
-      currentSkillChoices = STAGE10_POOL.slice();
-      relicModalBadgeEl.textContent = '👑 ST.10 FIRST BOSS DEFEATED · SKILL 1/2';
-      relicModalTitleEl.textContent = '첫 보스 격파! 스킬 카드 선택';
-      relicModalDescEl.innerHTML = 'ST.10 미니 보스를 물리쳤습니다! 이번 도전에 장착할 <strong>첫 번째 능력</strong>을 선택하세요.';
-    } else if (bossTier === 2) {
-      boss20RewardOffered = true;
-      // 2 unchosen skills from ST.10 + newly unlocked STRONGMAN ("천하장사")
-      const unchosenFromSt10 = STAGE10_POOL.filter(function (code) {
+      boss5RewardOffered = true;
+      currentSkillChoices = STAGE5_POOL.slice();
+      relicModalBadgeEl.textContent = '👑 ST.5 FIRST BOSS DEFEATED · SKILL 1/2';
+      relicModalTitleEl.textContent = 'ST.5 보스 격파! 스킬 카드 선택';
+      relicModalDescEl.innerHTML = 'ST.5 미니 보스를 물리쳤습니다! 이번 도전에 장착할 <strong>첫 번째 능력</strong>을 선택하세요.';
+    } else if (bossTier === 3) {
+      boss15RewardOffered = true;
+      // 2 unchosen skills from ST.5 + newly unlocked STRONGMAN ("천하장사")
+      const unchosenFromSt5 = STAGE5_POOL.filter(function (code) {
         return !hasSkill(code);
       }).slice(0, 2);
-      currentSkillChoices = unchosenFromSt10.concat(['STRONGMAN']);
-      relicModalBadgeEl.textContent = '👑 ST.20 SECOND BOSS DEFEATED · SKILL 2/2';
-      relicModalTitleEl.textContent = '두 번째 보스 격파! 추가 스킬 선택';
-      relicModalDescEl.innerHTML = 'ST.20 미니 보스를 물리쳤습니다! 이전 미선택 능력 2종과 신규 <strong>💪 천하장사</strong> 중 1가지를 선택하세요.';
+      currentSkillChoices = unchosenFromSt5.concat(['STRONGMAN']);
+      relicModalBadgeEl.textContent = '👑 ST.15 THIRD BOSS DEFEATED · SKILL 2/2';
+      relicModalTitleEl.textContent = 'ST.15 보스 격파! 추가 스킬 선택';
+      relicModalDescEl.innerHTML = 'ST.15 미니 보스를 물리쳤습니다! 이전 미선택 능력 2종과 신규 <strong>💪 천하장사</strong> 중 1가지를 선택하세요.';
     } else {
       return;
     }
@@ -1530,20 +2005,21 @@
     updateHUD();
   }
 
-  function damageBossEnemy(enemyIdx, hitX, hitY) {
+  function damageBossEnemy(enemyIdx, hitX, hitY, dmgAmount) {
     const e = enemies[enemyIdx];
     if (!e) return;
+    const dmg = dmgAmount || 1;
     if (pump.targetEnemy === e) detachAirPump();
     e.inflateVal = 0;
     e.inflateStage = 0;
     e.deflateTimer = 0;
-    e.hp = Math.max(0, (e.hp || 1) - 1);
+    e.hp = Math.max(0, (e.hp || 1) - dmg);
     e.hitFlash = 0.28;
 
     if (e.hp > 0) {
       Sound.bossHit();
-      addBurst(hitX, hitY, '#facc15', 10);
-      addPopup(e.x, e.y - 20, '-1 HP (♥' + e.hp + ')', '#fde047');
+      addBurst(hitX, hitY, '#facc15', 12);
+      addPopup(e.x, e.y - 20, '-' + dmg + ' HP (♥' + e.hp + ')', '#fde047');
     } else {
       const bossPts = 2000 * (e.bossTier || 1);
       onEnemyDefeated(enemyIdx, bossPts, '#facc15');
@@ -1568,8 +2044,24 @@
 
     if (!sec.activated) {
       sec.activated = true;
-      sec.spawnCooldown = 1.0; // Exact 1.0s interval per enemy
-      if (sec.isBossStage) {
+      if (sec.isEmptyStage) {
+        showToast('🚧 ST.' + sec.stageNum + ' 빈 스테이지 구간입니다.', '#94a3b8');
+        return;
+      }
+      sec.spawnCooldown = 1.0;
+      if (sec.isBoulderStage) {
+        if (sec.maxEnemies === 0) {
+          showToast(
+            '💎 ST.' + sec.stageNum + ' 볼더 대시! 보석 ' + sec.gemsTotal + '개를 모두 모으면 다음 벽 개방!',
+            '#22d3ee'
+          );
+        } else {
+          showToast(
+            '💎 ST.' + sec.stageNum + ' 진입! 바위 낙하 & 동굴 적 주의 · 보석 ' + sec.gemsTotal + '개 수집 시 개방!',
+            '#22d3ee'
+          );
+        }
+      } else if (sec.isBossStage) {
         const bossHp = sec.bossTier + 1;
         showToast(
           '👑 보스 관문 ST.' + sec.stageNum + '! 마지막 스폰으로 미니보스(♥' + bossHp + ') 출현!',
@@ -1585,16 +2077,21 @@
   }
 
   function spawnSectorEnemy(sec) {
+    if (sec.maxEnemies <= 0) return;
     const x = sec.spawnerCol * TILE + TILE / 2;
     const y = sec.spawnerRow * TILE + TILE / 2;
     setTile(sec.spawnerCol, sec.spawnerRow, T_TUNNEL);
 
-    // On every 10th stage (ST.10, 20, ..., 100), the LAST spawned enemy becomes the Mini-Boss!
+    // On every 5th stage up to ST.40, the LAST spawned enemy becomes the Mini-Boss!
     const isLastSpawnOfSector = (sec.spawned === sec.maxEnemies - 1);
     const spawnAsBoss = sec.isBossStage && isLastSpawnOfSector;
-    const bossHp = spawnAsBoss ? (sec.bossTier + 1) : 1; // ST.10 = 2 HP, ST.20 = 3 HP, ..., ST.100 = 11 HP
-    const isDigDugSec = (sec.stageNum >= 31 || digDugMode);
-    const normalType = isDigDugSec ? ((sec.spawned % 2 === 1) ? 'FYGAR' : 'POOKA') : 'CHASER';
+    const bossHp = spawnAsBoss ? (sec.bossTier + 1) : 1;
+    let normalType = 'CHASER';
+    if (sec.isBoulderStage) {
+      normalType = 'FIREFLY';
+    } else if (sec.stageNum >= 21 || digDugMode || bomberMode) {
+      normalType = (sec.spawned % 2 === 1) ? 'FYGAR' : 'POOKA';
+    }
 
     enemies.push({
       type: spawnAsBoss ? 'BOSS' : normalType,
@@ -1604,6 +2101,7 @@
       hp: bossHp,
       maxHp: bossHp,
       hitFlash: 0,
+      lastBlastId: 0,
       inflateVal: 0,
       inflateStage: 0,
       deflateTimer: 0,
@@ -1634,11 +2132,12 @@
       }
     } else if (Math.hypot(x - player.x, y - player.y) < VIEW_W * 1.1) {
       Sound.spawnerPop();
-      addBurst(x, y, normalType === 'FYGAR' ? '#22c55e' : '#ef4444', 6);
+      const burstCol = normalType === 'FIREFLY' ? '#22d3ee' : (normalType === 'FYGAR' ? '#22c55e' : '#ef4444');
+      addBurst(x, y, burstCol, 6);
     }
 
-    // Right after all sec.maxEnemies have spawned, Bonus Cake appears across all stages (ST.1~100)!
-    if (sec.spawned >= sec.maxEnemies && !sec.cakeSpawned) {
+    // Bonus Cake appears in ST.1~40 right after all sec.maxEnemies have spawned
+    if (!sec.isBoulderStage && !sec.isEmptyStage && sec.spawned >= sec.maxEnemies && !sec.cakeSpawned) {
       sec.cakeSpawned = true;
       cakes.push({
         sectorIdx: sec.idx,
@@ -1714,6 +2213,10 @@
   function activateDigDugMode() {
     if (digDugMode) return;
     digDugMode = true;
+    boulderMode = false;
+    bomberMode = false;
+    activeBomb = null;
+    activeBlast = null;
     freezeTimer = 0;
     ball.state = 'READY';
     ball.recharge = 0;
@@ -1724,31 +2227,145 @@
     Sound.setPlayerWalking(false);
     Sound.modeSwitch();
 
-    const sec30 = sectors.find(function (s) { return s.stageNum === 30; });
+    const sec20 = sectors.find(function (s) { return s.stageNum === 20; });
     for (let i = enemies.length - 1; i >= 0; i--) {
       const rem = enemies[i];
-      if (rem.type === 'ALPHA' || rem.type === 'GUARD' || (sec30 && rem.sectorIdx === sec30.idx)) {
+      if (rem.type === 'ALPHA' || rem.type === 'GUARD' || (sec20 && rem.sectorIdx === sec20.idx)) {
         addBurst(rem.x, rem.y, '#fb923c', 8);
         enemies.splice(i, 1);
       }
     }
 
-    // Immediately clear ST.30 and unlock the bottom boundary wall to ST.31!
-    if (sec30 && !sec30.cleared) {
-      const remQuota = Math.max(0, sec30.maxEnemies - sec30.killsFromSector);
+    // Immediately clear ST.20 and unlock the bottom boundary wall to ST.21!
+    if (sec20 && !sec20.cleared) {
+      const remQuota = Math.max(0, sec20.maxEnemies - sec20.killsFromSector);
       spawnerKills += remQuota;
-      sec30.spawned = sec30.maxEnemies;
-      sec30.killsFromSector = sec30.maxEnemies;
-      sec30.aliveFromSector = 0;
-      sec30.cleared = true;
+      sec20.spawned = sec20.maxEnemies;
+      sec20.killsFromSector = sec20.maxEnemies;
+      sec20.aliveFromSector = 0;
+      sec20.cleared = true;
       clearedSectorCount++;
-      unlockSnakeNextWall(sec30);
+      unlockSnakeNextWall(sec20);
       addScore(1000, player.x, player.y - 18, '#4ade80');
     }
 
     addBurst(player.x, player.y, '#fb923c', 22);
     addPopup(player.x, player.y - 28, '⛏️ DIG DUG MODE!', '#fb923c');
-    showToast('🎉 ST.30 보스 처치! 디그더그 모드 전환 & ST.31 아래쪽(▼) 벽 개방!', '#fb923c');
+    showToast('🎉 ST.20 보스 처치! 디그더그 모드 전환 & ST.21 아래쪽(▼) 벽 개방!', '#fb923c');
+    updateHUD();
+  }
+
+  function completeSectorClear(sec, px, py) {
+    if (!sec || sec.cleared) return;
+    sec.cleared = true;
+    clearedSectorCount++;
+    unlockSnakeNextWall(sec);
+    Sound.wallUnlock();
+    addScore(1000, px, py, '#4ade80');
+
+    if (sec.isBoulderStage) {
+      const remQuota = Math.max(0, sec.maxEnemies - sec.killsFromSector);
+      spawnerKills += remQuota;
+      sec.spawned = sec.maxEnemies;
+      sec.killsFromSector = sec.maxEnemies;
+      sec.aliveFromSector = 0;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        if (enemies[i].sectorIdx === sec.idx) {
+          addScore(300, enemies[i].x, enemies[i].y, '#22d3ee');
+          addBurst(enemies[i].x, enemies[i].y, '#22d3ee', 10);
+          enemies.splice(i, 1);
+        }
+      }
+    }
+
+    if (sec.stageNum === 50 && !bomberMode) {
+      activateBomberMode();
+      return;
+    }
+
+    if (sec.stageNum === PLAYABLE_SECTORS) {
+      finishVictory('ST.1 ~ ST.60 (미스터 두 · 디그더그 · 볼더 대시 · 봄버맨) 전 구간을 정복했습니다!');
+      return;
+    }
+
+    if (sec.nextTarget) {
+      const dirKo = sec.nextTarget.dir === 'RIGHT'
+        ? '오른쪽 ▶'
+        : sec.nextTarget.dir === 'LEFT'
+          ? '왼쪽 ◀'
+          : '아래쪽 ▼';
+      showToast('✅ ST.' + sec.stageNum + ' 완료! ' + dirKo + ' 스테이지 벽 개방! (+1,000점)', '#22c55e');
+    }
+  }
+
+  function activateBomberMode() {
+    if (bomberMode) return;
+    bomberMode = true;
+    boulderMode = false;
+    digDugMode = false;
+    freezeTimer = 0;
+    ball.state = 'READY';
+    ball.recharge = 0;
+    activeBomb = null;
+    activeBlast = null;
+    detachAirPump();
+
+    Sound.setAlphaMode(false);
+    Sound.setDigDugMode(false);
+    Sound.setBoulderMode(false);
+    Sound.setPlayerWalking(false);
+    Sound.setBomberMode(true);
+    Sound.modeSwitch();
+
+    addBurst(player.x, player.y, '#fb923c', 22);
+    addPopup(player.x, player.y - 28, '💣 BOMBERMAN MODE!', '#fb923c');
+    showToast('🎉 ST.50 클리어! 봄버맨 모드 전환 & ST.51 아래쪽(▼) 벽 개방!', '#fb923c');
+    updateHUD();
+  }
+
+  function activateBoulderMode() {
+    if (boulderMode) return;
+    boulderMode = true;
+    digDugMode = false;
+    bomberMode = false;
+    activeBomb = null;
+    activeBlast = null;
+    Sound.setBomberMode(false);
+    freezeTimer = 0;
+    ball.state = 'READY';
+    ball.recharge = 0;
+    detachAirPump();
+
+    Sound.setAlphaMode(false);
+    Sound.setDigDugMode(false);
+    Sound.setPlayerWalking(false);
+    Sound.setBoulderMode(true);
+    Sound.modeSwitch();
+
+    const sec40 = sectors.find(function (s) { return s.stageNum === 40; });
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const rem = enemies[i];
+      if (rem.type === 'ALPHA' || rem.type === 'GUARD' || (sec40 && rem.sectorIdx === sec40.idx)) {
+        addBurst(rem.x, rem.y, '#22d3ee', 8);
+        enemies.splice(i, 1);
+      }
+    }
+
+    if (sec40 && !sec40.cleared) {
+      const remQuota = Math.max(0, sec40.maxEnemies - sec40.killsFromSector);
+      spawnerKills += remQuota;
+      sec40.spawned = sec40.maxEnemies;
+      sec40.killsFromSector = sec40.maxEnemies;
+      sec40.aliveFromSector = 0;
+      sec40.cleared = true;
+      clearedSectorCount++;
+      unlockSnakeNextWall(sec40);
+      addScore(1000, player.x, player.y - 18, '#4ade80');
+    }
+
+    addBurst(player.x, player.y, '#22d3ee', 22);
+    addPopup(player.x, player.y - 28, '💎 BOULDER DASH MODE!', '#22d3ee');
+    showToast('🎉 ST.40 보스 처치! 볼더 대시/디거 전환 & ST.41 아래쪽(▼) 벽 개방!', '#22d3ee');
     updateHUD();
   }
 
@@ -1788,6 +2405,7 @@
           hp: 1,
           maxHp: 1,
           hitFlash: 0,
+          lastBlastId: 0,
           inflateVal: 0,
           inflateStage: 0,
           deflateTimer: 0,
@@ -1827,39 +2445,22 @@
       sec.aliveFromSector = Math.max(0, sec.aliveFromSector - 1);
       sec.killsFromSector++;
 
-      if (sec.killsFromSector >= sec.maxEnemies && !sec.cleared) {
-        sec.cleared = true;
-        clearedSectorCount++;
-        unlockSnakeNextWall(sec);
-        Sound.wallUnlock();
-        addScore(1000, e.x, e.y - 18, '#4ade80');
-
-        if (sec.nextTarget) {
-          const dirKo = sec.nextTarget.dir === 'RIGHT'
-            ? '오른쪽 ▶'
-            : sec.nextTarget.dir === 'LEFT'
-              ? '왼쪽 ◀'
-              : '아래쪽 ▼';
-          showToast('✅ ST.' + sec.stageNum + ' 완료! ' + dirKo + ' 스테이지 벽 개방! (+1,000점)', '#22c55e');
-        } else {
-          showToast('🏆 최종 ST.100 완전 정복! (+1,000점)', '#22c55e');
-        }
-      }
-
-      if (spawnerKills >= TOTAL_SPAWNER_ENEMIES) {
-        finishVictory('100개 스테이지의 모든 스포너 적(' + TOTAL_SPAWNER_ENEMIES + '마리)을 전멸시켰습니다!');
-        return;
+      if (!sec.isBoulderStage && sec.killsFromSector >= sec.maxEnemies && !sec.cleared) {
+        completeSectorClear(sec, e.x, e.y - 18);
+        if (gameState === 'ENDED') return;
       }
     }
 
-    // ST.10 & ST.20 Skill Card Modals, and ST.30 Immediate Dig Dug Genre Switch!
+    // ST.5 & ST.15 Skill Card Modals, ST.20 Dig Dug Switch, and ST.40 Boulder Dash Switch!
     if (e.type === 'BOSS' && gameState === 'PLAYING') {
-      if (e.bossTier === 1 && !boss10RewardOffered) {
+      if (e.bossTier === 1 && !boss5RewardOffered) {
         openSkillPickModal(1);
-      } else if (e.bossTier === 2 && !boss20RewardOffered) {
-        openSkillPickModal(2);
-      } else if (e.bossTier === 3 && !digDugMode) {
+      } else if (e.bossTier === 3 && !boss15RewardOffered) {
+        openSkillPickModal(3);
+      } else if (e.bossTier === 4 && !digDugMode && !boulderMode && !bomberMode) {
         activateDigDugMode();
+      } else if (e.bossTier === 8 && !boulderMode && !bomberMode) {
+        activateBoulderMode();
       }
     }
 
@@ -1924,6 +2525,7 @@
     const nextCol1 = toCol + dx;
     if (!canCrossTileBoundary(toCol, row, nextCol1, row)) return null;
     if (getTile(nextCol1, row) !== T_TUNNEL) return null;
+    if (hasBombAt(nextCol1, row)) return null;
 
     const ap2 = hasAppleAt(nextCol1, row, null);
     if (!ap2) {
@@ -1938,13 +2540,16 @@
     const nextCol2 = nextCol1 + dx;
     if (!canCrossTileBoundary(nextCol1, row, nextCol2, row)) return null;
     if (getTile(nextCol2, row) !== T_TUNNEL) return null;
-    if (hasAppleAt(nextCol2, row, null)) return null;
+    if (hasAppleAt(nextCol2, row, null) || hasBombAt(nextCol2, row)) return null;
 
     return [ap1, ap2];
   }
 
   function canPlayerEnterTile(fromCol, fromRow, toCol, toRow, dir) {
     if (!canCrossTileBoundary(fromCol, fromRow, toCol, toRow)) return false;
+    if (activeBomb && activeBomb.col === toCol && activeBomb.row === toRow && !activeBomb.playerOverlap) {
+      return false;
+    }
 
     const ap = hasAppleAt(toCol, toRow, null);
     if (ap) {
@@ -1978,8 +2583,35 @@
         addScore(50);
       }
 
-      if (harvestedCherries >= totalCherries && totalCherries > 0) {
-        finishVictory('월드 전체의 모든 체리를 완벽히 수확했습니다!');
+      if (harvestedCherries === totalCherries && totalCherries > 0) {
+        Sound.extraFanfare();
+        addScore(5000, c * TILE + 16, r * TILE - 8, '#facc15');
+        showToast('🍒 ST.1~20 모든 체리 완벽 수확! 올클리어 보너스 +5,000점!', '#facc15');
+      }
+    } else if (t === T_GEM) {
+      setTile(c, r, T_TUNNEL);
+      lastBfsCol = -1;
+      const sx = Math.min(WORLD_SECS_X - 1, Math.max(0, Math.floor(c / SEC_COLS)));
+      const sy = Math.min(WORLD_SECS_Y - 1, Math.max(0, Math.floor(r / SEC_ROWS)));
+      const sec = sectors[sy * WORLD_SECS_X + sx];
+
+      player.gemChain = (player.gemGrace > 0) ? (player.gemChain + 1) : 1;
+      player.gemGrace = 0.9;
+      Sound.gem(player.gemChain);
+      addBurst(c * TILE + 16, r * TILE + 16, '#22d3ee', 7);
+
+      if (player.gemChain >= 8) {
+        player.gemChain = 0;
+        addScore(800, c * TILE + 16, r * TILE + 16, '#22d3ee');
+      } else {
+        addScore(150, c * TILE + 16, r * TILE + 16, '#67e8f9');
+      }
+
+      if (sec) {
+        sec.gemsCollected++;
+        if (sec.isBoulderStage && sec.gemsCollected >= sec.gemsTotal && !sec.cleared) {
+          completeSectorClear(sec, c * TILE + 16, r * TILE - 4);
+        }
       }
     }
   }
@@ -1992,6 +2624,10 @@
     if (player.cherryGrace > 0) {
       player.cherryGrace -= dt;
       if (player.cherryGrace <= 0) player.cherryChain = 0;
+    }
+    if (player.gemGrace > 0) {
+      player.gemGrace -= dt;
+      if (player.gemGrace <= 0) player.gemChain = 0;
     }
 
     const want = getDesiredDir();
@@ -2061,11 +2697,28 @@
             player.dir = want;
             continue;
           }
+          const jammedRock = (boulderMode || bomberMode) && canCrossTileBoundary(curCol, curRow, aheadCol, aheadRow)
+            ? hasAppleAt(aheadCol, aheadRow, null)
+            : null;
+          if (jammedRock && jammedRock.isRock && jammedRock.state === 'IDLE') {
+            player.pushCrackTimer += dt;
+            if (player.pushCrackTimer >= (hasSkill('TURBO_DRILL') ? 0.32 : 0.55)) {
+              player.pushCrackTimer = 0;
+              jammedRock.state = 'SPLITTING';
+              jammedRock.timer = 0.35;
+              Sound.appleCrack();
+              addBurst(jammedRock.x, jammedRock.y, '#94a3b8', 10);
+              lastBfsCol = -1;
+            }
+          } else {
+            player.pushCrackTimer = 0;
+          }
           player.x = centerX;
           player.y = centerY;
           remDist = 0;
           break;
         }
+        player.pushCrackTimer = 0;
 
         if (d.dx !== 0) {
           const pushChain = getPushableApplesChain(curCol, curRow, aheadCol, d.dx);
@@ -2102,6 +2755,13 @@
     player.x = Math.max(TILE / 2, Math.min(WORLD_W - TILE / 2, player.x));
     player.y = Math.max(TILE / 2, Math.min(WORLD_H - TILE / 2, player.y));
 
+    if (activeBomb && activeBomb.playerOverlap) {
+      if (Math.abs(player.x - activeBomb.x) >= TILE * 0.85 ||
+          Math.abs(player.y - activeBomb.y) >= TILE * 0.85) {
+        activeBomb.playerOverlap = false;
+      }
+    }
+
     const actuallyMoved = Math.hypot(player.x - prevPx, player.y - prevPy) > 0.05;
     player.moving = actuallyMoved;
     Sound.setPlayerWalking(actuallyMoved);
@@ -2125,6 +2785,10 @@
      ===================================================================== */
   function throwPowerball() {
     if (gameState !== 'PLAYING') return;
+    if (bomberMode) {
+      placeBomberBomb();
+      return;
+    }
     if (digDugMode) {
       triggerAirPump();
       return;
@@ -2247,6 +2911,171 @@
     }
   }
 
+  function placeBomberBomb() {
+    if (activeBomb !== null) return; // Max 1 bomb active at a time
+    const c = Math.floor(player.x / TILE);
+    const r = Math.floor(player.y / TILE);
+    if (c < 0 || c >= WORLD_COLS || r < 0 || r >= WORLD_ROWS) return;
+    if (hasAppleAt(c, r, null)) return;
+
+    setTile(c, r, T_TUNNEL);
+    activeBomb = {
+      col: c,
+      row: r,
+      x: c * TILE + TILE / 2,
+      y: r * TILE + TILE / 2,
+      timer: 2.0,
+      maxTimer: 2.0,
+      playerOverlap: true
+    };
+    lastBfsCol = -1;
+    Sound.placeBomb();
+  }
+
+  function detonateBomberBomb(b) {
+    activeBomb = null;
+    lastBfsCol = -1;
+    Sound.explodeBomb();
+
+    const cells = [{ col: b.col, row: b.row, kind: 'CENTER', dirCode: null }];
+    for (let di = 0; di < DIR_LIST.length; di++) {
+      const d = DIR_LIST[di];
+      let prevC = b.col;
+      let prevR = b.row;
+      for (let step = 1; step <= 2; step++) {
+        const nc = b.col + d.dx * step;
+        const nr = b.row + d.dy * step;
+        if (!canCrossTileBoundary(prevC, prevR, nc, nr)) break;
+        if (getTile(nc, nr) !== T_TUNNEL) break; // No damage to dirt/walls
+        const blockingObj = hasAppleAt(nc, nr, null);
+        if (blockingObj) {
+          // Apples take no damage and block the flame; leftover ST.50 granite rocks shatter if hit
+          if (blockingObj.isRock && blockingObj.state === 'IDLE') {
+            blockingObj.state = 'SPLITTING';
+            blockingObj.timer = 0.35;
+            addBurst(blockingObj.x, blockingObj.y, '#fb923c', 10);
+          }
+          break;
+        }
+        cells.push({
+          col: nc,
+          row: nr,
+          kind: step === 2 ? 'END' : 'MID',
+          dirCode: d.code
+        });
+        prevC = nc;
+        prevR = nr;
+      }
+    }
+
+    blastSeq++;
+    activeBlast = {
+      id: blastSeq,
+      cells: cells,
+      timer: 0.38,
+      maxTimer: 0.38
+    };
+
+    for (let i = 0; i < cells.length; i++) {
+      const cx = cells[i].col * TILE + TILE / 2;
+      const cy = cells[i].row * TILE + TILE / 2;
+      addBurst(cx, cy, i === 0 ? '#fde047' : '#fb923c', i === 0 ? 10 : 5);
+    }
+  }
+
+  function applyBlastHits() {
+    if (!activeBlast || activeBlast.timer <= 0.05) return;
+    const cells = activeBlast.cells;
+    const bId = activeBlast.id;
+
+    // 1) Damage enemies & Mini-Bosses (-3 HP per bomb, max 1 hit per explosion)
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (e.lastBlastId === bId) continue;
+      const eCol = Math.floor(e.x / TILE);
+      const eRow = Math.floor(e.y / TILE);
+
+      let hit = false;
+      for (let ci = 0; ci < cells.length; ci++) {
+        const cell = cells[ci];
+        if (!canCrossTileBoundary(cell.col, cell.row, eCol, eRow)) continue;
+        const cx = cell.col * TILE + TILE / 2;
+        const cy = cell.row * TILE + TILE / 2;
+        if (Math.abs(e.x - cx) < TILE * 0.72 && Math.abs(e.y - cy) < TILE * 0.72) {
+          hit = true;
+          break;
+        }
+      }
+
+      if (hit) {
+        e.lastBlastId = bId;
+        if (e.type === 'BOSS') {
+          damageBossEnemy(i, e.x, e.y, 3);
+        } else {
+          const pts = e.type === 'ALPHA' ? 1000 : 600;
+          onEnemyDefeated(i, pts, '#fb923c');
+        }
+        if (gameState !== 'PLAYING') return;
+      }
+    }
+
+    // 2) Damage player (unless protected by invulnTimer or Emergency Shield)
+    if (player.invulnTimer <= 0) {
+      const pCol = Math.floor(player.x / TILE);
+      const pRow = Math.floor(player.y / TILE);
+      let playerHit = false;
+      for (let ci = 0; ci < cells.length; ci++) {
+        const cell = cells[ci];
+        if (!canCrossTileBoundary(cell.col, cell.row, pCol, pRow)) continue;
+        const cx = cell.col * TILE + TILE / 2;
+        const cy = cell.row * TILE + TILE / 2;
+        if (Math.abs(player.x - cx) < TILE * 0.60 && Math.abs(player.y - cy) < TILE * 0.60) {
+          playerHit = true;
+          break;
+        }
+      }
+
+      if (playerHit) {
+        if (hasSkill('SHIELD') && shieldAvailable) {
+          const psx = Math.min(WORLD_SECS_X - 1, Math.max(0, Math.floor(pCol / SEC_COLS)));
+          const psy = Math.min(WORLD_SECS_Y - 1, Math.max(0, Math.floor(pRow / SEC_ROWS)));
+          shieldAvailable = false;
+          player.invulnTimer = 1.2;
+          Sound.shieldDeflect();
+          addBurst(player.x, player.y, '#38bdf8', 14);
+          addPopup(player.x, player.y - 20, '🛡️ 폭발 방어!', '#38bdf8');
+          showToast('🛡️ 칸(' + (psx + 1) + ',' + (psy + 1) + ') 비상 보호막으로 폭탄 폭발 방어!', '#38bdf8');
+        } else {
+          triggerPlayerDeath();
+        }
+      }
+    }
+  }
+
+  function updateBomberman(dt) {
+    if (activeBomb) {
+      if (activeBomb.playerOverlap) {
+        if (Math.abs(player.x - activeBomb.x) >= TILE * 0.85 ||
+            Math.abs(player.y - activeBomb.y) >= TILE * 0.85) {
+          activeBomb.playerOverlap = false;
+        }
+      }
+      activeBomb.timer -= dt;
+      if (activeBomb.timer <= 0) {
+        detonateBomberBomb(activeBomb);
+      }
+    }
+
+    if (activeBlast) {
+      applyBlastHits();
+      if (gameState !== 'PLAYING') return;
+      activeBlast.timer -= dt;
+      if (activeBlast.timer <= 0) {
+        activeBlast = null;
+      }
+    }
+  }
+
   function isBallOpenFrom(fromCol, fromRow, toCol, toRow) {
     if (!canCrossTileBoundary(fromCol, fromRow, toCol, toRow)) return false;
     if (getTile(toCol, toRow) !== T_TUNNEL) return false;
@@ -2294,6 +3123,19 @@
         const fc = c + d.dx;
         const fr = r + d.dy;
         if (!isBallOpenFrom(c, r, fc, fr)) {
+          if (boulderMode && canCrossTileBoundary(c, r, fc, fr)) {
+            const hitRock = hasAppleAt(fc, fr, null);
+            if (hitRock && hitRock.isRock && hitRock.state === 'IDLE') {
+              hitRock.state = 'SPLITTING';
+              hitRock.timer = 0.35;
+              ball.state = 'RECHARGING';
+              ball.recharge = 0.15;
+              Sound.appleCrack();
+              addBurst(hitRock.x, hitRock.y, '#fb923c', 10);
+              lastBfsCol = -1;
+              return;
+            }
+          }
           ball.x = cx;
           ball.y = cy;
           const perps = DIR_LIST.filter(function (cand) {
@@ -2376,7 +3218,7 @@
     if (belowRow >= WORLD_ROWS) return false;
     if (!canCrossTileBoundary(a.col, fromRow, a.col, belowRow)) return false;
     if (getTile(a.col, belowRow) !== T_TUNNEL) return false;
-    if (hasAppleAt(a.col, belowRow, a)) return false;
+    if (hasAppleAt(a.col, belowRow, a) || hasBombAt(a.col, belowRow)) return false;
     return true;
   }
 
@@ -2417,6 +3259,28 @@
           }
         } else {
           a.heldByPlayer = false;
+          if (a.isRock && a.row + 1 < WORLD_ROWS) {
+            const underRock = hasAppleAt(a.col, a.row + 1, a);
+            if (underRock && underRock.state === 'IDLE') {
+              const dirs = [-1, 1];
+              for (let di = 0; di < 2; di++) {
+                const sc = a.col + dirs[di];
+                if (canCrossTileBoundary(a.col, a.row, sc, a.row) &&
+                    canCrossTileBoundary(sc, a.row, sc, a.row + 1) &&
+                    getTile(sc, a.row) === T_TUNNEL &&
+                    getTile(sc, a.row + 1) === T_TUNNEL &&
+                    !hasAppleAt(sc, a.row, a) &&
+                    !hasAppleAt(sc, a.row + 1, a) &&
+                    !(pCol === sc && (pRow === a.row || pRow === a.row + 1))) {
+                  a.col = sc;
+                  a.targetX = sc * TILE + TILE / 2;
+                  a.state = 'PUSHING';
+                  lastBfsCol = -1;
+                  break;
+                }
+              }
+            }
+          }
         }
       } else if (a.state === 'WOBBLE') {
         if (!spaceBelowOpen) {
@@ -2473,8 +3337,9 @@
               break;
             } else {
               a.crushedCount++;
-              const multPts = 1000 * Math.pow(2, Math.min(3, a.crushedCount - 1));
-              onEnemyDefeated(j, multPts, '#facc15');
+              const baseCrush = a.isRock ? 1500 : 1000;
+              const multPts = baseCrush * Math.pow(2, Math.min(3, a.crushedCount - 1));
+              onEnemyDefeated(j, multPts, a.isRock ? '#22d3ee' : '#facc15');
               if (gameState !== 'PLAYING') return;
             }
           }
@@ -2498,13 +3363,16 @@
           a.row = landRow;
           a.y = landRow * TILE + TILE / 2;
           lastBfsCol = -1;
-          if (landRow - a.fallStartRow >= 2 || a.crushedCount > 0) {
+          if (!a.isRock && (landRow - a.fallStartRow >= 2 || a.crushedCount > 0)) {
             a.state = 'SPLITTING';
             a.timer = 0.42;
             if (Math.hypot(a.x - player.x, a.y - player.y) < VIEW_W * 1.1) {
               Sound.appleCrack();
             }
           } else {
+            if (a.isRock && landRow > a.fallStartRow && Math.hypot(a.x - player.x, a.y - player.y) < VIEW_W) {
+              Sound.dig();
+            }
             a.state = 'IDLE';
           }
         }
@@ -2532,7 +3400,7 @@
       const nr = e.row + d.dy;
       if (!canCrossTileBoundary(e.col, e.row, nc, nr)) continue;
       if (getTile(nc, nr) !== T_TUNNEL) continue;
-      if (hasAppleAt(nc, nr, null)) continue;
+      if (hasAppleAt(nc, nr, null) || hasBombAt(nc, nr)) continue;
       validDirs.push(d);
     }
 
@@ -2724,13 +3592,18 @@
       if ((e.nextCol !== e.col || e.nextRow !== e.row) &&
           (!canCrossTileBoundary(e.col, e.row, e.nextCol, e.nextRow) ||
            getTile(e.nextCol, e.nextRow) !== T_TUNNEL ||
-           hasAppleAt(e.nextCol, e.nextRow, null))) {
+           hasAppleAt(e.nextCol, e.nextRow, null) ||
+           hasBombAt(e.nextCol, e.nextRow))) {
         e.nextCol = e.col;
         e.nextRow = e.row;
         e.dir = DIRS[e.dir.opp];
       }
 
-      let rem = ENEMY_SPEED * dt;
+      const secOfEnemy = e.sectorIdx >= 0 ? sectors[e.sectorIdx] : null;
+      const spdMult = (e.type === 'FIREFLY' && secOfEnemy && secOfEnemy.stageNum >= 47)
+        ? (1 + (secOfEnemy.stageNum - 46) * 0.035)
+        : 1;
+      let rem = ENEMY_SPEED * spdMult * dt;
       let guard = 0;
       while (rem > 0.0001 && guard++ < 4) {
         const tx = e.nextCol * TILE + TILE / 2;
@@ -2819,20 +3692,26 @@
     extraCollected = [false, false, false, false, false];
     freezeTimer = 0;
     digDugMode = false;
+    boulderMode = false;
+    bomberMode = false;
+    activeBomb = null;
+    activeBlast = null;
     fireBtnHeld = false;
     detachAirPump();
 
     // Completely reset roguelike skills & boss reward flags on death/restart
     ownedSkills = [];
     currentSkillChoices = [];
-    boss10RewardOffered = false;
-    boss20RewardOffered = false;
+    boss5RewardOffered = false;
+    boss15RewardOffered = false;
     shieldAvailable = false;
     lastPlayerSectorIdx = -1;
     lastRelicsSignature = '';
 
     Sound.setAlphaMode(false);
     Sound.setDigDugMode(false);
+    Sound.setBoulderMode(false);
+    Sound.setBomberMode(false);
     Sound.setPlayerWalking(false);
 
     player.x = START_COL * TILE + TILE / 2;
@@ -2841,6 +3720,9 @@
     player.moving = false;
     player.cherryChain = 0;
     player.cherryGrace = 0;
+    player.gemChain = 0;
+    player.gemGrace = 0;
+    player.pushCrackTimer = 0;
     player.invulnTimer = 0;
 
     ball.state = 'READY';
@@ -2881,7 +3763,7 @@
     updateHUD();
   }
 
-  function warpToStage30Test() {
+  function warpToStage20Test() {
     Sound.unlock();
     document.getElementById('btnResumePlay').classList.add('is-hidden');
     resetToFreshStart(false);
@@ -2891,10 +3773,10 @@
     spawnerKills = 0;
     clearedSectorCount = 0;
 
-    // Clear ST.1 ~ ST.29 and unlock their snake progression boundaries
+    // Clear ST.1 ~ ST.19 and unlock their snake progression boundaries
     for (let i = 0; i < sectors.length; i++) {
       const sec = sectors[i];
-      if (sec.stageNum < 30) {
+      if (sec.stageNum < 20) {
         sec.activated = true;
         sec.spawned = sec.maxEnemies;
         sec.aliveFromSector = 0;
@@ -2907,20 +3789,20 @@
       }
     }
 
-    // Auto-equip 2 roguelike skills (ST.10 + ST.20 rewards)
-    boss10RewardOffered = true;
-    boss20RewardOffered = true;
-    const skill1 = STAGE10_POOL[Math.floor(Math.random() * STAGE10_POOL.length)];
-    const pool2 = STAGE10_POOL.filter(function (c) { return c !== skill1; }).concat(['STRONGMAN']);
+    // Auto-equip 2 roguelike skills (ST.5 + ST.15 rewards)
+    boss5RewardOffered = true;
+    boss15RewardOffered = true;
+    const skill1 = STAGE5_POOL[Math.floor(Math.random() * STAGE5_POOL.length)];
+    const pool2 = STAGE5_POOL.filter(function (c) { return c !== skill1; }).concat(['STRONGMAN']);
     const skill2 = pool2[Math.floor(Math.random() * pool2.length)];
     ownedSkills = [skill1, skill2];
     shieldAvailable = hasSkill('SHIELD');
     lastRelicsSignature = '';
 
-    // Warp player to safe tunnel spot at top-middle of ST.30 (preserving top 3 rows of 8 apples)
-    const sec30 = sectors.find(function (s) { return s.stageNum === 30; });
-    const ox = sec30.sx * SEC_COLS;
-    const oy = sec30.sy * SEC_ROWS;
+    // Warp player to safe tunnel spot at top-middle of ST.20 (preserving top 3 rows of 8 apples)
+    const sec20 = sectors.find(function (s) { return s.stageNum === 20; });
+    const ox = sec20.sx * SEC_COLS;
+    const oy = sec20.sy * SEC_ROWS;
     for (let cx = ox + 3; cx <= ox + 6; cx++) {
       setTile(cx, oy + 4, T_TUNNEL);
     }
@@ -2931,16 +3813,151 @@
     player.moving = false;
     player.invulnTimer = 1.0;
 
-    lastPlayerSectorIdx = sec30.idx;
-    sec30.activated = true;
-    sec30.spawnCooldown = 0.25;
+    lastPlayerSectorIdx = sec20.idx;
+    sec20.activated = true;
+    sec20.spawnCooldown = 0.25;
 
     updateCamera(true);
     rebuildTunnelDistanceMap(true);
     updateHUD();
     showToast(
-      '🧪 ST.30 보스전 워프! (' + RELIC_META[skill1].icon + RELIC_META[skill1].short + ' + ' + RELIC_META[skill2].icon + RELIC_META[skill2].short + ' 장착)',
+      '🧪 ST.20 보스전 워프! (' + RELIC_META[skill1].icon + RELIC_META[skill1].short + ' + ' + RELIC_META[skill2].icon + RELIC_META[skill2].short + ' 장착)',
       '#facc15'
+    );
+  }
+
+  function warpToStage40Test() {
+    Sound.unlock();
+    document.getElementById('btnResumePlay').classList.add('is-hidden');
+    resetToFreshStart(false);
+
+    enemies = [];
+    cakes = [];
+    spawnerKills = 0;
+    clearedSectorCount = 0;
+
+    for (let i = 0; i < sectors.length; i++) {
+      const sec = sectors[i];
+      if (sec.stageNum < 40) {
+        sec.activated = true;
+        sec.spawned = sec.maxEnemies;
+        sec.aliveFromSector = 0;
+        sec.killsFromSector = sec.maxEnemies;
+        sec.cakeSpawned = true;
+        sec.cleared = true;
+        spawnerKills += sec.maxEnemies;
+        clearedSectorCount++;
+        unlockSnakeNextWall(sec);
+      }
+    }
+
+    digDugMode = true;
+    boulderMode = false;
+    Sound.setDigDugMode(true);
+    Sound.setBoulderMode(false);
+
+    boss5RewardOffered = true;
+    boss15RewardOffered = true;
+    const skill1 = 'FAST_CHARGE';
+    const pool2 = ['TURBO_DRILL', 'SHIELD', 'STRONGMAN'];
+    const skill2 = pool2[Math.floor(Math.random() * pool2.length)];
+    ownedSkills = [skill1, skill2];
+    shieldAvailable = hasSkill('SHIELD');
+    lastRelicsSignature = '';
+
+    const sec40 = sectors.find(function (s) { return s.stageNum === 40; });
+    const ox = sec40.sx * SEC_COLS;
+    const oy = sec40.sy * SEC_ROWS;
+    for (let cx = ox + 3; cx <= ox + 6; cx++) {
+      setTile(cx, oy + 4, T_TUNNEL);
+    }
+
+    player.x = (ox + 3) * TILE + TILE / 2;
+    player.y = (oy + 4) * TILE + TILE / 2;
+    player.dir = DIRS.RIGHT;
+    player.moving = false;
+    player.invulnTimer = 1.0;
+
+    lastPlayerSectorIdx = sec40.idx;
+    sec40.activated = true;
+    sec40.spawnCooldown = 0.25;
+
+    updateCamera(true);
+    rebuildTunnelDistanceMap(true);
+    updateHUD();
+    showToast(
+      '🧪 ST.40 보스전 워프! 처치 시 ST.41 볼더 대시 모드로 진입합니다!',
+      '#22d3ee'
+    );
+  }
+
+  function warpToStage51Test() {
+    Sound.unlock();
+    document.getElementById('btnResumePlay').classList.add('is-hidden');
+    resetToFreshStart(false);
+
+    enemies = [];
+    cakes = [];
+    spawnerKills = 0;
+    clearedSectorCount = 0;
+
+    for (let i = 0; i < sectors.length; i++) {
+      const sec = sectors[i];
+      if (sec.stageNum < 51) {
+        sec.activated = true;
+        sec.spawned = sec.maxEnemies;
+        sec.aliveFromSector = 0;
+        sec.killsFromSector = sec.maxEnemies;
+        sec.gemsCollected = sec.gemsTotal;
+        sec.cakeSpawned = true;
+        sec.cleared = true;
+        spawnerKills += sec.maxEnemies;
+        clearedSectorCount++;
+        unlockSnakeNextWall(sec);
+      }
+    }
+
+    digDugMode = false;
+    boulderMode = false;
+    bomberMode = true;
+    activeBomb = null;
+    activeBlast = null;
+    Sound.setDigDugMode(false);
+    Sound.setBoulderMode(false);
+    Sound.setBomberMode(true);
+
+    boss5RewardOffered = true;
+    boss15RewardOffered = true;
+    const skill1 = STAGE5_POOL[Math.floor(Math.random() * STAGE5_POOL.length)];
+    const pool2 = STAGE5_POOL.filter(function (c) { return c !== skill1; }).concat(['STRONGMAN']);
+    const skill2 = pool2[Math.floor(Math.random() * pool2.length)];
+    ownedSkills = [skill1, skill2];
+    shieldAvailable = hasSkill('SHIELD');
+    lastRelicsSignature = '';
+
+    const sec51 = sectors.find(function (s) { return s.stageNum === 51; });
+    const ox = sec51.sx * SEC_COLS;
+    const oy = sec51.sy * SEC_ROWS;
+    for (let cx = ox + 3; cx <= ox + 6; cx++) {
+      setTile(cx, oy + 4, T_TUNNEL);
+    }
+
+    player.x = (ox + 3) * TILE + TILE / 2;
+    player.y = (oy + 4) * TILE + TILE / 2;
+    player.dir = DIRS.RIGHT;
+    player.moving = false;
+    player.invulnTimer = 1.0;
+
+    lastPlayerSectorIdx = sec51.idx;
+    sec51.activated = true;
+    sec51.spawnCooldown = 0.25;
+
+    updateCamera(true);
+    rebuildTunnelDistanceMap(true);
+    updateHUD();
+    showToast(
+      '🧪 ST.51 봄버맨 워프! (' + RELIC_META[skill1].icon + RELIC_META[skill1].short + ' + ' + RELIC_META[skill2].icon + RELIC_META[skill2].short + ' 장착)',
+      '#fb923c'
     );
   }
 
@@ -2962,7 +3979,7 @@
     document.getElementById('endScore').textContent = score.toLocaleString();
     document.getElementById('endConquest').textContent = pct + '% (최고 ' + bestConquestPct + '%)';
     document.getElementById('endKills').textContent = spawnerKills + ' / ' + TOTAL_SPAWNER_ENEMIES;
-    document.getElementById('endSectors').textContent = clearedSectorCount + '칸 / 🍒' + harvestedCherries;
+    document.getElementById('endSectors').textContent = clearedSectorCount + ' / ' + PLAYABLE_SECTORS + '칸';
 
     document.getElementById('endModal').classList.add('open');
   }
@@ -3011,6 +4028,8 @@
     const curSy = Math.min(WORLD_SECS_Y - 1, Math.max(0, Math.floor(pRow / SEC_ROWS)));
     const curSec = sectors[curSy * WORLD_SECS_X + curSx];
     const remKills = curSec ? Math.max(0, curSec.maxEnemies - curSec.killsFromSector) : 0;
+    const remGems = curSec ? Math.max(0, curSec.gemsTotal - curSec.gemsCollected) : 0;
+    const lockPrefix = (curSec && curSec.isBoulderStage) ? ('🔒💎' + remGems) : ('🔒' + remKills);
 
     // 1) Vertical Borders between (sx, sy) and (sx + 1, sy)
     for (let sy = sY0; sy <= sY1; sy++) {
@@ -3066,7 +4085,7 @@
           const nt = curSec.nextTarget;
           if ((nt.dir === 'RIGHT' && curSx === sx) || (nt.dir === 'LEFT' && curSx === sx + 1)) {
             const badgeY = Math.max(24, Math.min(VIEW_H - 24, (yTop + yBot) / 2));
-            drawLockBadge(xLine, badgeY, '🔒' + remKills + ' ' + nt.arrow);
+            drawLockBadge(xLine, badgeY, lockPrefix + ' ' + nt.arrow);
           }
         }
       }
@@ -3124,7 +4143,7 @@
         if (!isOpen && curSec && !curSec.cleared && curSec.nextTarget &&
             curSec.nextTarget.dir === 'DOWN' && curSx === sx && curSy === sy) {
           const badgeX = Math.max(30, Math.min(VIEW_W - 30, (xLeft + xRight) / 2));
-          drawLockBadge(badgeX, yLine, '🔒' + remKills + ' ▼');
+          drawLockBadge(badgeX, yLine, lockPrefix + ' ▼');
         }
       }
     }
@@ -3156,7 +4175,9 @@
 
   function drawEnemyEntity(e, sprSet, frame, dx, dy) {
     const showFrozen = (freezeTimer > 0 && !(freezeTimer < 2.0 && Math.floor(animClock * 10) % 2 === 0));
-    if (e.type === 'POOKA') {
+    if (e.type === 'FIREFLY') {
+      sprSet = showFrozen ? SPRITES.fireflyFrozen : SPRITES.firefly;
+    } else if (e.type === 'POOKA') {
       sprSet = showFrozen ? SPRITES.pookaFrozen : SPRITES.pooka;
     } else if (e.type === 'FYGAR') {
       if (showFrozen) {
@@ -3232,6 +4253,71 @@
     ctx.restore();
   }
 
+  function renderBombsAndBlasts(ox, oy) {
+    if (activeBomb) {
+      const bx = activeBomb.x - ox;
+      const by = activeBomb.y - oy;
+      if (bx >= -TILE && bx <= VIEW_W + TILE && by >= -TILE && by <= VIEW_H + TILE) {
+        const urgency = activeBomb.timer < 0.7 ? 18 : 9;
+        const bFrame = Math.floor(animClock * urgency) % 2;
+        const pulse = 1 + Math.sin(animClock * (activeBomb.timer < 0.7 ? 26 : 12)) * 0.09;
+
+        ctx.save();
+        ctx.translate(Math.round(bx), Math.round(by));
+        if (activeBomb.timer < 0.6 && bFrame === 1) {
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 10;
+        }
+        ctx.scale(pulse, pulse);
+        ctx.drawImage(SPRITES.bomb[bFrame], -16, -16);
+        ctx.restore();
+
+        // Compact fuse timer badge above bomb
+        ctx.save();
+        ctx.font = '900 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = activeBomb.timer < 0.7 ? '#fca5a5' : '#fde047';
+        ctx.fillText(Math.max(0.1, activeBomb.timer).toFixed(1) + 's', Math.round(bx), Math.round(by - 17));
+        ctx.restore();
+      }
+    }
+
+    if (activeBlast) {
+      const ratio = Math.max(0, activeBlast.timer / activeBlast.maxTimer);
+      const flicker = Math.floor(animClock * 32) % 2 === 0;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ratio * 1.35);
+
+      for (let i = 0; i < activeBlast.cells.length; i++) {
+        const cell = activeBlast.cells[i];
+        const fx = cell.col * TILE - ox;
+        const fy = cell.row * TILE - oy;
+        if (fx < -TILE || fx > VIEW_W + TILE || fy < -TILE || fy > VIEW_H + TILE) continue;
+
+        const isHoriz = (cell.dirCode === 'LEFT' || cell.dirCode === 'RIGHT');
+        const isVert = (cell.dirCode === 'UP' || cell.dirCode === 'DOWN');
+
+        ctx.fillStyle = flicker ? '#ef4444' : '#f97316';
+        if (cell.kind === 'CENTER') {
+          ctx.fillRect(fx + 2, fy + 2, TILE - 4, TILE - 4);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(fx + 7, fy + 7, TILE - 14, TILE - 14);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(fx + 11, fy + 11, TILE - 22, TILE - 22);
+        } else if (isHoriz) {
+          ctx.fillRect(fx, fy + 5, TILE, TILE - 10);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(fx, fy + 10, TILE, TILE - 20);
+        } else if (isVert) {
+          ctx.fillRect(fx + 5, fy, TILE - 10, TILE);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(fx + 10, fy, TILE - 20, TILE);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   function renderWorld() {
     ctx.fillStyle = '#05070d';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -3244,7 +4330,8 @@
     const ox = Math.round(cam.x);
     const oy = Math.round(cam.y);
 
-    // 1) Draw Dirt & Cherries
+    // 1) Draw Dirt, Cherries & Gems
+    const gemFrame = Math.floor(animClock * 5) % 2;
     for (let r = r0; r <= r1; r++) {
       const sy = Math.floor(r / SEC_ROWS);
       const drawY = r * TILE - oy;
@@ -3255,13 +4342,17 @@
         const sx = Math.floor(c / SEC_COLS);
         const secTile = sectors[sy * WORLD_SECS_X + sx];
         const drawX = c * TILE - ox;
-        const dirtSpr = secTile.stageNum >= 31
-          ? SPRITES.digDugDirtTiles[Math.min(3, Math.floor((r % SEC_ROWS) / 4))]
-          : SPRITES.dirtTiles[secTile.biome];
+        const dirtSpr = secTile.isBoulderStage
+          ? SPRITES.boulderDirtTile
+          : (secTile.stageNum >= 21
+              ? SPRITES.digDugDirtTiles[Math.min(3, Math.floor((r % SEC_ROWS) / 4))]
+              : SPRITES.dirtTiles[secTile.biome]);
 
         ctx.drawImage(dirtSpr, drawX, drawY);
         if (t === T_CHERRY) {
           ctx.drawImage(SPRITES.cherry, drawX, drawY);
+        } else if (t === T_GEM) {
+          ctx.drawImage(SPRITES.gem[gemFrame], drawX, drawY);
         }
       }
     }
@@ -3275,6 +4366,7 @@
     for (let sy = sY0; sy <= sY1; sy++) {
       for (let sx = sX0; sx <= sX1; sx++) {
         const sec = sectors[sy * WORLD_SECS_X + sx];
+        if (sec.maxEnemies <= 0) continue;
         const nx = sec.spawnerCol * TILE + TILE / 2 - ox;
         const ny = sec.spawnerRow * TILE + TILE / 2 - oy;
 
@@ -3325,8 +4417,8 @@
       if (a.state === 'SPLITTING') {
         const sep = (1 - a.timer / 0.42) * 12;
         ctx.globalAlpha = Math.max(0, a.timer / 0.42);
-        ctx.drawImage(SPRITES.appleLeft,  Math.round(dx - 16 - sep), Math.round(dy - 16));
-        ctx.drawImage(SPRITES.appleRight, Math.round(dx - 16 + sep), Math.round(dy - 16));
+        ctx.drawImage(a.isRock ? SPRITES.boulderLeft : SPRITES.appleLeft,   Math.round(dx - 16 - sep), Math.round(dy - 16));
+        ctx.drawImage(a.isRock ? SPRITES.boulderRight : SPRITES.appleRight, Math.round(dx - 16 + sep), Math.round(dy - 16));
         ctx.globalAlpha = 1;
       } else {
         const shake = a.state === 'WOBBLE'
@@ -3334,7 +4426,7 @@
           : a.heldByPlayer
             ? Math.sin(animClock * 20) * 1.2
             : 0;
-        ctx.drawImage(SPRITES.apple, Math.round(dx - 16 + shake), Math.round(dy - 16));
+        ctx.drawImage(a.isRock ? SPRITES.boulder : SPRITES.apple, Math.round(dx - 16 + shake), Math.round(dy - 16));
       }
     }
 
@@ -3421,8 +4513,8 @@
       const wy = ball.dir.dx !== 0 ? bounceWiggle : 0;
 
       ctx.save();
-      ctx.fillStyle = '#38bdf8';
-      ctx.shadowColor = '#7dd3fc';
+      ctx.fillStyle = boulderMode ? '#fb923c' : '#38bdf8';
+      ctx.shadowColor = boulderMode ? '#fde047' : '#7dd3fc';
       ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.arc(bx + wx, by + wy, 6.5, 0, Math.PI * 2);
@@ -3434,10 +4526,13 @@
       ctx.restore();
     }
 
-    // 8) Draw Air Pump Hose & Hero (Mr. Do! in ST.1~30 / Dig Dug in ST.31~100)
+    // 8) Draw Bombs/Flames, Air Pump Hose & Hero (Mr. Do! / Dig Dug / Miner / Bomberman)
+    renderBombsAndBlasts(ox, oy);
     renderAirPumpHose(ox, oy);
 
-    const heroSprites = digDugMode ? SPRITES.digDug : SPRITES.mrDo;
+    const heroSprites = bomberMode
+      ? SPRITES.bomber
+      : (boulderMode ? SPRITES.miner : (digDugMode ? SPRITES.digDug : SPRITES.mrDo));
     const px = player.x - ox;
     const py = player.y - oy;
     if (gameState === 'DYING') {
@@ -3469,7 +4564,7 @@
         ctx.restore();
       }
 
-      if (!digDugMode && ball.state === 'READY') {
+      if (!digDugMode && !bomberMode && ball.state === 'READY') {
         const orbX = px + player.dir.dx * 11;
         const orbY = py + player.dir.dy * 11;
         ctx.fillStyle = '#7dd3fc';
@@ -3543,7 +4638,9 @@
         const mx = sx * cell;
         const my = sy * cell;
 
-        if (sec.cleared) {
+        if (sec.isEmptyStage) {
+          miniCtx.fillStyle = '#0b0f19';
+        } else if (sec.cleared) {
           miniCtx.fillStyle = '#16a34a';
         } else if (sec.activated) {
           miniCtx.fillStyle = (sec.aliveFromSector > 0 || sec.spawned < sec.maxEnemies) ? '#dc2626' : '#475569';
@@ -3636,7 +4733,8 @@
     if (gameState === 'PLAYING') {
       updatePlayer(dt);
       if (gameState === 'PLAYING') {
-        if (digDugMode) updateAirPump(dt);
+        if (bomberMode) updateBomberman(dt);
+        else if (digDugMode) updateAirPump(dt);
         else updatePowerball(dt);
       }
       if (gameState === 'PLAYING') updateSectorSpawners(dt);
@@ -3790,7 +4888,12 @@
   btnFire.addEventListener('pointercancel', releaseFireBtn);
   btnFire.addEventListener('lostpointercapture', releaseFireBtn);
 
-  document.getElementById('btnWarp30').addEventListener('click', warpToStage30Test);
+  const btnWarp20El = document.getElementById('btnWarp20') || document.getElementById('btnWarp30');
+  if (btnWarp20El) btnWarp20El.addEventListener('click', warpToStage20Test);
+  const btnWarp40El = document.getElementById('btnWarp40');
+  if (btnWarp40El) btnWarp40El.addEventListener('click', warpToStage40Test);
+  const btnWarp51El = document.getElementById('btnWarp51');
+  if (btnWarp51El) btnWarp51El.addEventListener('click', warpToStage51Test);
 
   const minimapCard = document.getElementById('minimapCard');
   minimapCard.addEventListener('click', function () {

@@ -7,8 +7,96 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#090d16" />
-  <title>오픈월드 미스터 두 × 디그더그 (Mr. Do! & Dig Dug 10×10)</title>
+  <title>오픈월드 미스터 두 × 디그더그 × 볼더대시 × 봄버맨 (10×10)</title>
   <link rel="stylesheet" href="./mrdo.css" />
+  <style>
+    .modal-box.crossover-modal {
+      max-width: 470px;
+      padding: 16px 16px 18px;
+      gap: 10px;
+    }
+    .hero-art-card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1.5px solid #475569;
+      background: #090d16;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      flex-shrink: 0;
+    }
+    .hero-art-card.victory-art {
+      aspect-ratio: 21 / 9;
+      border-color: #facc15;
+    }
+    .hero-art-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .hero-art-overlay {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 18px 10px 7px;
+      background: linear-gradient(180deg, rgba(9, 13, 22, 0) 0%, rgba(9, 13, 22, 0.88) 72%, rgba(9, 13, 22, 0.96) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .hero-art-tag {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.63rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: #fef08a;
+      background: rgba(234, 88, 12, 0.88);
+      border: 1px solid #fdba74;
+    }
+    .hero-art-sub {
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+    .relay-roadmap {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .relay-step {
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      line-height: 1.2;
+    }
+    .relay-step.is-new {
+      border-color: #fb923c;
+      background: rgba(234, 88, 12, 0.14);
+    }
+    .relay-st {
+      font-size: 0.6rem;
+      font-weight: 900;
+      color: #94a3b8;
+    }
+    .relay-step.is-new .relay-st {
+      color: #fdba74;
+    }
+    .relay-name {
+      font-size: 0.69rem;
+      font-weight: 900;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+  </style>
   <script src="./mrdo.js" defer></script>
 </head>
 <body>
@@ -41,7 +129,9 @@
       </div>
 
       <div class="hud-btns">
-        <button type="button" class="nav-btn warp-btn" id="btnWarp30" title="ST.1~29 개방 + 스킬 2종 장착 상태로 ST.30 보스전 즉시 테스트">🧪 ST.30</button>
+        <button type="button" class="nav-btn warp-btn" id="btnWarp20" title="ST.1~19 개방 + 스킬 2종 장착 상태로 ST.20 보스전 즉시 테스트">🧪 ST.20</button>
+        <button type="button" class="nav-btn warp-btn" id="btnWarp40" title="ST.1~39 개방 + 디그더그 모드 상태로 ST.40 보스전(볼더 대시 전환) 즉시 테스트">🧪 ST.40</button>
+        <button type="button" class="nav-btn warp-btn" id="btnWarp51" title="ST.1~50 개방 + 스킬 2종 장착 상태로 ST.51 봄버맨 모드 즉시 테스트">🧪 ST.51</button>
         <button type="button" class="icon-btn" id="btnMute" title="BGM 및 효과음 켜기/끄기 (M)">🔊</button>
         <button type="button" class="icon-btn" id="btnPause" title="일시정지 및 도움말 (P)">⏸️</button>
       </div>
@@ -91,7 +181,7 @@
           <span class="ldot"><i class="dot-boss"></i>보스/보너스</span>
         </div>
         <span>적 전멸 시 지그재그 다음 벽 개방</span>
-        <span>상위 20% 사과 8개 · 10칸마다 미니보스</span>
+        <span>상위 20% 사과 8개 · 5칸마다 미니보스</span>
       </div>
 
       <button type="button" class="fire-btn" id="btnFire">
@@ -103,18 +193,49 @@
 
     <!-- Start / Pause Modal -->
     <div class="modal-backdrop open" id="startModal">
-      <div class="modal-box">
-        <span class="modal-badge">1982 UNIVERSAL ARCADE · 10×10 SNAKE ROGUELIKE</span>
-        <h1 class="modal-title" id="startModalTitle">오픈월드 미스터 두!</h1>
+      <div class="modal-box crossover-modal">
+        <span class="modal-badge">10×10 OPEN WORLD · 4-IN-1 RETRO CROSSOVER</span>
+
+        <div class="hero-art-card">
+          <img src="./mrdo-banner.png"
+               alt="Mr. Do! × Dig Dug × Boulder Dash × Bomberman 크로스오버 키아트"
+               class="hero-art-img"
+               onerror="this.parentElement.style.display='none'" />
+          <div class="hero-art-overlay">
+            <span class="hero-art-tag">🔥 NEW ST.51~60 봄버맨</span>
+            <span class="hero-art-sub">MR. DO! × DIG DUG × BOULDER DASH × BOMBERMAN</span>
+          </div>
+        </div>
+
+        <h1 class="modal-title" id="startModalTitle">오픈월드 레트로 크로스오버!</h1>
         <p class="modal-desc" id="startModalDesc">
-          10×10(총 100스테이지) 지하 세계를 지그재그(뱀 모양) 순서로 돌파하며 정복하세요!
+          10×10 지하 세계를 지그재그로 돌파하며 4가지 전설적인 아케이드 모드를 차례대로 정복하세요!
         </p>
 
+        <div class="relay-roadmap" aria-label="스테이지 구간별 아케이드 모드">
+          <div class="relay-step">
+            <span class="relay-st">ST.1~20</span>
+            <span class="relay-name">🤡 미스터 두</span>
+          </div>
+          <div class="relay-step">
+            <span class="relay-st">ST.21~40</span>
+            <span class="relay-name">🥽 디그더그</span>
+          </div>
+          <div class="relay-step">
+            <span class="relay-st">ST.41~50</span>
+            <span class="relay-name">💎 볼더 대시</span>
+          </div>
+          <div class="relay-step is-new">
+            <span class="relay-st">ST.51~60</span>
+            <span class="relay-name">💣 봄버맨</span>
+          </div>
+        </div>
+
         <div class="guide-list">
-          <div>• <strong>스테이지 벽 봉쇄 &amp; 지그재그 개방:</strong> 현재 칸의 <strong>스포너 적을 전멸시키면 다음 진행 방향 벽만 개방</strong>됩니다! (우측 ▶ → 아래 ▼ → 좌측 ◀ → 아래 ▼ 반복)</div>
-          <div>• <strong>상위 20% 사과 8개 &amp; ST.10·20 스킬 카드:</strong> 각 칸 최상단 3줄에 사과 8개가 배치됩니다. <strong>ST.10</strong> 및 <strong>ST.20(미선택 2종 + 💪천하장사)</strong> 보스 처치 시 3택 1 스킬 카드를 획득합니다.</div>
-          <div>• <strong>ST.30 보스 처치 → 디그더그(Dig Dug) 대전환:</strong> <strong>ST.30 미니 보스 처치 즉시</strong> ST.31~100 구간이 <strong>4단 지층·에어펌프(4단계 폭파)·푸카 &amp; 파이가(가로 불꽃)·보너스 케익(EXTRA 연동)</strong> 모드로 전환됩니다!</div>
-          <div>• <strong>단판 도전 &amp; 테스트 워프:</strong> 사망 시 <strong>ST.1 (1,1) 미스터 두 초기 상태</strong>로 리셋되며, 상단 <strong>🧪 ST.30</strong> 버튼으로 보스전과 모드 전환을 즉시 검증할 수 있습니다.</div>
+          <div>• <strong>스테이지 벽 봉쇄 &amp; 지그재그 개방:</strong> 현재 칸의 목표(적 전멸 또는 보석 수집) 달성 시 <strong>다음 진행 방향 벽만 개방</strong>됩니다! (우측 ▶ → 아래 ▼ → 좌측 ◀ → 아래 ▼ 반복)</div>
+          <div>• <strong>미니 보스 &amp; 스킬 카드:</strong> ST.5~40 및 ST.55·60에 미니 보스가 출현하며, <strong>ST.5</strong> 및 <strong>ST.15(미선택 2종 + 💪천하장사)</strong> 처치 시 3택 1 스킬 카드를 획득합니다.</div>
+          <div>• <strong>구간별 레트로 대전환:</strong> <strong>ST.21~40 디그더그</strong> → <strong>ST.41~50 볼더 대시/디거</strong> → <strong>ST.51~60 봄버맨(2초 시한폭탄·십자 2칸 화염·벽 비파괴·보스 ♥3 피해)</strong> 모드로 진화합니다! (ST.61~100 빈 스테이지)</div>
+          <div>• <strong>단판 도전 &amp; 테스트 워프:</strong> 사망 시 <strong>ST.1 (1,1)</strong>로 리셋되며, 상단 <strong>🧪 ST.20 / 🧪 ST.40 / 🧪 ST.51</strong> 버튼으로 각 구간을 즉시 검증할 수 있습니다.</div>
         </div>
 
         <button type="button" class="primary-cta" id="btnStartPlay">아케이드 도전 시작 ▶</button>
@@ -122,7 +243,7 @@
       </div>
     </div>
 
-    <!-- ST.10 & ST.20 Mini-Boss 3-Choice Skill Card Modal -->
+    <!-- ST.5 & ST.15 Mini-Boss 3-Choice Skill Card Modal -->
     <div class="modal-backdrop" id="relicModal">
       <div class="modal-box">
         <span class="modal-badge badge-relic" id="relicModalBadge">👑 BOSS DEFEATED · ROGUELIKE SKILL</span>
@@ -137,9 +258,15 @@
 
     <!-- Victory Modal -->
     <div class="modal-backdrop" id="endModal">
-      <div class="modal-box">
+      <div class="modal-box crossover-modal">
         <div class="record-tag" id="newRecordTag">🏆 신기록 달성!</div>
         <span class="modal-badge badge-victory" id="endBadge">ALL CLEAR VICTORY!</span>
+        <div class="hero-art-card victory-art">
+          <img src="./mrdo-banner.png"
+               alt="4대 아케이드 완전 정복 기념 배너"
+               class="hero-art-img"
+               onerror="this.parentElement.style.display='none'" />
+        </div>
         <h2 class="modal-title" id="endTitle">🎉 10×10 월드 완전 정복!</h2>
         <p class="modal-desc" id="endReason">10×10 오픈월드 탐험 기록입니다.</p>
 
@@ -163,6 +290,7 @@
         </div>
 
         <button type="button" class="primary-cta" id="btnRestart">처음부터 새 도전 ▶</button>
+        <button type="button" class="secondary-cta" id="btnEndLauncher">🏠 미니게임 런처로 복귀</button>
       </div>
     </div>
 

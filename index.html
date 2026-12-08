@@ -389,6 +389,16 @@
       transform: translateY(-1px) scale(0.99);
     }
 
+    /* 상단 중앙 대표(Featured) 게임 카드 배치 */
+    @media (min-width: 640px) {
+      .game-card.featured-top {
+        grid-column: 1 / -1;
+        width: 100%;
+        max-width: 500px;
+        justify-self: center;
+      }
+    }
+
     /* 랜덤 선택 시 강조 효과 */
     .game-card.spotlight {
       border-color: var(--ink-strong) !important;
@@ -504,6 +514,45 @@
 
     .record-badge.visible {
       display: inline-flex;
+    }
+
+    .card-banner-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 13px;
+      overflow: hidden;
+      border: 1.5px solid var(--pal-taupe);
+      background: #141c2c;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 14px -6px rgba(43, 38, 31, 0.32);
+    }
+
+    .card-banner-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .game-card:hover .card-banner-img {
+      transform: scale(1.035);
+    }
+
+    .card-banner-chip {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.67rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      color: #fef08a;
+      background: rgba(9, 13, 22, 0.84);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
     }
 
     /* 카드 본문: 제목, 영문 부제, 게임 설명 */
@@ -722,399 +771,15 @@
          ===================================================================== -->
     <main class="games-grid" id="gamesGrid">
 
-      <!-- 1. 스네이크 (Arcade Snake) -->
-      <a href="./snake.html"
-         class="game-card"
+      
+
+      <!-- 1. 오픈월드 미스터 두 × 디그더그 × 볼더대시 × 봄버맨 -->
+      <a href="./mrdo.html"
+         class="game-card featured-top"
          data-category="arcade"
          data-index="1"
-         style="--card-accent: #52734D;"
-         aria-label="1번 게임: 스네이크 (Arcade Snake) 실행">
-        <div class="card-top">
-          <div class="icon-box" aria-hidden="true">
-            <!-- 맞춤형 스네이크 & 사과 & 골든스타 SVG 일러스트 -->
-            <svg viewBox="0 0 64 64" fill="none">
-              <rect x="4" y="4" width="56" height="56" rx="12" fill="#182232" stroke="#B7B09E" stroke-width="2.2"/>
-              <!-- 스네이크 몸통 및 머리 -->
-              <rect x="12" y="36" width="11" height="11" rx="3.5" fill="#16a34a" stroke="#090d16" stroke-width="1.5"/>
-              <rect x="12" y="24" width="11" height="11" rx="3.5" fill="#22c55e" stroke="#090d16" stroke-width="1.5"/>
-              <rect x="24" y="24" width="11" height="11" rx="3.5" fill="#16a34a" stroke="#090d16" stroke-width="1.5"/>
-              <rect x="36" y="24" width="12" height="12" rx="4" fill="#a3e635" stroke="#090d16" stroke-width="1.6"/>
-              <circle cx="44" cy="27.5" r="1.7" fill="#090d16"/>
-              <circle cx="44" cy="32.5" r="1.7" fill="#090d16"/>
-              <!-- 빨간 사과 -->
-              <circle cx="45" cy="45" r="6" fill="#ef4444" stroke="#090d16" stroke-width="1.4"/>
-              <circle cx="43.2" cy="43.2" r="1.5" fill="#ffffff"/>
-              <ellipse cx="46.8" cy="38.2" rx="2.5" ry="1.3" transform="rotate(-25 46.8 38.2)" fill="#4ade80"/>
-              <!-- 황금 스타 -->
-              <polygon points="20,11 21.8,14.8 26,15.3 22.9,18.2 23.7,22.3 20,20.2 16.3,22.3 17.1,18.2 14,15.3 18.2,14.8" fill="#facc15"/>
-            </svg>
-          </div>
-          <div class="card-meta-right">
-            <div class="cat-row">
-              <span class="category-badge">⚡ 아케이드</span>
-              <span class="key-badge" title="단축키 1">1</span>
-            </div>
-            <span class="record-badge" id="snakeRecordBadge">🏆 최고 기록: 0점</span>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <div class="card-title-row">
-            <h2 class="card-title">스네이크</h2>
-            <span class="card-subtitle">ARCADE SNAKE</span>
-          </div>
-          <p class="card-desc">
-            클래식 벽충돌·포털 벽통과 모드와 4방향 십자키·좌우 회전 조작을 지원하는 고가시성 아케이드 스네이크. 사과와 황금 스타를 획득해 최고 점수에 도전하세요.
-          </p>
-          <div class="tag-list">
-            <span class="feature-tag">벽충돌 / 포털</span>
-            <span class="feature-tag">2배 가속</span>
-            <span class="feature-tag">콤보 시스템</span>
-          </div>
-        </div>
-
-        <div class="card-footer">
-          <span class="file-label">./snake.html</span>
-          <span class="play-cta">게임 실행 ▶</span>
-        </div>
-      </a>
-
-      <!-- 2. 네온 쿼스 (NEON QUARTH) -->
-      <a href="./neon_quarth.html"
-         class="game-card"
-         data-category="arcade"
-         data-index="2"
-         style="--card-accent: #4A6B78;"
-         aria-label="2번 게임: 네온 쿼스 (NEON QUARTH) 실행">
-        <div class="card-top">
-          <div class="icon-box" aria-hidden="true">
-            <!-- 맞춤형 네온 쿼스 블록 홀 & 스타파이터 SVG 일러스트 -->
-            <svg viewBox="0 0 64 64" fill="none">
-              <rect x="4" y="4" width="56" height="56" rx="12" fill="#0c1326" stroke="#B7B09E" stroke-width="2.2"/>
-              <!-- 상단 하강 도형 (빈 홈 포함) -->
-              <rect x="15" y="10" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
-              <rect x="27" y="10" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
-              <rect x="39" y="10" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
-              <rect x="15" y="22" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
-              <rect x="27" y="22" width="10" height="10" rx="2.5" fill="rgba(56,189,248,0.2)" stroke="#67e8f9" stroke-width="1.3" stroke-dasharray="2.5 2"/>
-              <rect x="39" y="22" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
-              <!-- 발사된 에너지 사각 탄환 -->
-              <rect x="28.5" y="35" width="7" height="7" rx="2" fill="#ecfeff" stroke="#22d3ee" stroke-width="1.5"/>
-              <!-- 하단 네온 우주선 -->
-              <polygon points="32,44 42,56 35,53.5 32,56 29,53.5 22,56" fill="#e2e8f0" stroke="#38bdf8" stroke-width="1.5"/>
-            </svg>
-          </div>
-          <div class="card-meta-right">
-            <div class="cat-row">
-              <span class="category-badge">⚡ 아케이드</span>
-              <span class="key-badge" title="단축키 2">2</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <div class="card-title-row">
-            <h2 class="card-title">네온 쿼스</h2>
-            <span class="card-subtitle">NEON QUARTH</span>
-          </div>
-          <p class="card-desc">
-            하강하는 블록 군단에 단발 에너지 블록을 쏘아 정사각형·직사각형으로 완성해 소멸시키는 10스테이지 블록 홀 슈팅 아케이드.
-          </p>
-          <div class="tag-list">
-            <span class="feature-tag">전 10스테이지</span>
-            <span class="feature-tag">듀얼 드롭</span>
-            <span class="feature-tag">골드 보스 &amp; 은색 폭파</span>
-          </div>
-        </div>
-
-        <div class="card-footer">
-          <span class="file-label">./neon_quarth.html</span>
-          <span class="play-cta">게임 실행 ▶</span>
-        </div>
-      </a>
-
-      <!-- 3. 창고지기 (소코반 퍼즐) -->
-      <a href="./code_artifact.html"
-         class="game-card"
-         data-category="puzzle"
-         data-index="3"
-         style="--card-accent: #9C6639;"
-         aria-label="3번 게임: 창고지기 (소코반 퍼즐) 실행">
-        <div class="card-top">
-          <div class="icon-box" aria-hidden="true">
-            <!-- 맞춤형 소코반 나무 상자 & 적벽돌 & 초록 목표점 SVG 일러스트 -->
-            <svg viewBox="0 0 64 64" fill="none">
-              <rect x="4" y="4" width="56" height="56" rx="12" fill="#242c38" stroke="#B7B09E" stroke-width="2.2"/>
-              <!-- 우상단 초록 목표 다이아몬드 -->
-              <polygon points="46,12 53,19 46,26 39,19" fill="#10b981" stroke="#a7f3d0" stroke-width="1.5"/>
-              <!-- 황금빛 나무 상자 -->
-              <rect x="14" y="22" width="24" height="24" rx="4" fill="#eab308" stroke="#fef08a" stroke-width="1.8"/>
-              <path d="M18 26 L34 42 M34 26 L18 42" stroke="#854d0e" stroke-width="2.6" stroke-linecap="round"/>
-              <!-- 안전모 캐릭터 아이콘 -->
-              <circle cx="47" cy="44" r="6.5" fill="#fde68a"/>
-              <path d="M40 42 A7 7 0 0 1 54 42 Z" fill="#f59e0b"/>
-              <rect x="39" y="41" width="16" height="2.6" rx="1.3" fill="#fbbf24"/>
-            </svg>
-          </div>
-          <div class="card-meta-right">
-            <div class="cat-row">
-              <span class="category-badge">🧩 퍼즐 · 보드</span>
-              <span class="key-badge" title="단축키 3">3</span>
-            </div>
-            <span class="record-badge cleared" id="sokobanRecordBadge">✅ 클리어: 0 / 20</span>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <div class="card-title-row">
-            <h2 class="card-title">창고지기</h2>
-            <span class="card-subtitle">SOKOBAN PUZZLE</span>
-          </div>
-          <p class="card-desc">
-            입문부터 달인까지 엄선된 20개 스테이지에서 나무 상자를 밀어 목표 지점에 모두 안착시키는 정통 소코반 두뇌 퍼즐.
-          </p>
-          <div class="tag-list">
-            <span class="feature-tag">20 스테이지</span>
-            <span class="feature-tag">무제한 실행 취소</span>
-            <span class="feature-tag">터치 스와이프</span>
-          </div>
-        </div>
-
-        <div class="card-footer">
-          <span class="file-label">./code_artifact.html</span>
-          <span class="play-cta">게임 실행 ▶</span>
-        </div>
-      </a>
-
-      <!-- 4. 프리미엄 오셀로 (Reversi) -->
-      <a href="./reversi.html"
-         class="game-card"
-         data-category="puzzle"
-         data-index="4"
-         style="--card-accent: #3F6A58;"
-         aria-label="4번 게임: 프리미엄 오셀로 (Reversi) 실행">
-        <div class="card-top">
-          <div class="icon-box" aria-hidden="true">
-            <!-- 맞춤형 오셀로 그린 보드 & 흑백 3D 디스크 SVG 일러스트 -->
-            <svg viewBox="0 0 64 64" fill="none">
-              <rect x="4" y="4" width="56" height="56" rx="12" fill="#047857" stroke="#3e2723" stroke-width="2.6"/>
-              <line x1="32" y1="6" x2="32" y2="58" stroke="#022c22" stroke-width="1.6"/>
-              <line x1="6" y1="32" x2="58" y2="32" stroke="#022c22" stroke-width="1.6"/>
-              <!-- 백돌 2개 -->
-              <circle cx="20" cy="20" r="8.5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-              <circle cx="44" cy="44" r="8.5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-              <!-- 흑돌 2개 -->
-              <circle cx="44" cy="20" r="8.5" fill="#18181b" stroke="#52525b" stroke-width="1.5"/>
-              <circle cx="41.5" cy="17.5" r="2.2" fill="#71717a"/>
-              <circle cx="20" cy="44" r="8.5" fill="#18181b" stroke="#52525b" stroke-width="1.5"/>
-              <circle cx="17.5" cy="41.5" r="2.2" fill="#71717a"/>
-            </svg>
-          </div>
-          <div class="card-meta-right">
-            <div class="cat-row">
-              <span class="category-badge">🧩 퍼즐 · 보드</span>
-              <span class="key-badge" title="단축키 4">4</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <div class="card-title-row">
-            <h2 class="card-title">프리미엄 오셀로</h2>
-            <span class="card-subtitle">REVERSI STRATEGY</span>
-          </div>
-          <p class="card-desc">
-            입체적인 3D 돌 회전 연출과 3단계 AI(쉬움·보통·미니맥스 어려움), 2인 로컬 대전 및 실시간 전략 힌트를 갖춘 정통 보드게임.
-          </p>
-          <div class="tag-list">
-            <span class="feature-tag">1P AI / 2P 대전</span>
-            <span class="feature-tag">미니맥스 AI</span>
-            <span class="feature-tag">전략 힌트 &amp; 무르기</span>
-          </div>
-        </div>
-
-        <div class="card-footer">
-          <span class="file-label">./reversi.html</span>
-          <span class="play-cta">게임 실행 ▶</span>
-        </div>
-      </a>
-
-      <!-- 5. 지뢰 찾기 (Classic Minesweeper) -->
-      <a href="./minesweeper.html"
-         class="game-card"
-         data-category="classic"
-         data-index="5"
-         style="--card-accent: #4E5E75;"
-         aria-label="5번 게임: 지뢰 찾기 (Classic Minesweeper) 실행">
-        <div class="card-top">
-          <div class="icon-box" aria-hidden="true">
-            <!-- 맞춤형 클래식 윈도우 지뢰 찾기 베벨 & 스마일 & 깃발/지뢰 SVG 일러스트 -->
-            <svg viewBox="0 0 64 64" fill="none" shape-rendering="crispEdges">
-              <rect x="4" y="4" width="56" height="56" fill="#c0c0c0" stroke="#808080" stroke-width="2"/>
-              <rect x="6" y="6" width="52" height="10" fill="#000080"/>
-              <!-- 노란 스마일 -->
-              <circle cx="32" cy="24" r="6" fill="#ffff00" stroke="#000000" stroke-width="1.3"/>
-              <rect x="29.5" y="22" width="1.6" height="1.6" fill="#000000"/>
-              <rect x="33" y="22" width="1.6" height="1.6" fill="#000000"/>
-              <path d="M29.5 26 H34.5" stroke="#000000" stroke-width="1.3"/>
-              <!-- 하단 타일 3칸 (숫자 1, 깃발, 지뢰) -->
-              <rect x="9" y="34" width="14" height="20" fill="#dfdfdf" stroke="#808080" stroke-width="1.2"/>
-              <text x="16" y="48" text-anchor="middle" fill="#0000ff" font-size="13" font-family="Arial Black, sans-serif" font-weight="900">1</text>
-              <rect x="25" y="34" width="14" height="20" fill="#c0c0c0" stroke="#ffffff" stroke-width="1.5"/>
-              <polygon points="34,38 28,41 34,44" fill="#ff0000"/>
-              <rect x="33" y="38" width="1.5" height="11" fill="#000000"/>
-              <rect x="30" y="49" width="7" height="2" fill="#000000"/>
-              <rect x="41" y="34" width="14" height="20" fill="#ff0000" stroke="#808080" stroke-width="1.2"/>
-              <circle cx="48" cy="44" r="4.2" fill="#000000"/>
-              <rect x="47.2" y="38" width="1.6" height="12" fill="#000000"/>
-              <rect x="42" y="43.2" width="12" height="1.6" fill="#000000"/>
-              <rect x="46" y="42" width="1.8" height="1.8" fill="#ffffff"/>
-            </svg>
-          </div>
-          <div class="card-meta-right">
-            <div class="cat-row">
-              <span class="category-badge">🪟 클래식 Windows</span>
-              <span class="key-badge" title="단축키 5">5</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <div class="card-title-row">
-            <h2 class="card-title">지뢰 찾기</h2>
-            <span class="card-subtitle">CLASSIC MINESWEEPER</span>
-          </div>
-          <p class="card-desc">
-            Windows 95/98 시절의 3D 베벨 창과 7-세그먼트 LED 전광판, 초·중·고급 및 사용자 지정 필드, 좌+우 동시 클릭(Chording)을 그대로 재현한 지뢰 찾기.
-          </p>
-          <div class="tag-list">
-            <span class="feature-tag">초·중·고급 / 커스텀</span>
-            <span class="feature-tag">좌+우 동시클릭</span>
-            <span class="feature-tag">모바일 깃발 모드</span>
-          </div>
-        </div>
-
-        <div class="card-footer">
-          <span class="file-label">./minesweeper.html</span>
-          <span class="play-cta">게임 실행 ▶</span>
-        </div>
-      </a>
-
-      <!-- 6. 카드놀이 (Classic Solitaire) -->
-      <a href="./solitaire.html"
-         class="game-card"
-         data-category="classic"
-         data-index="6"
-         style="--card-accent: #765864;"
-         aria-label="6번 게임: 카드놀이 (Classic Solitaire) 실행">
-        <div class="card-top">
-          <div class="icon-box" aria-hidden="true">
-            <!-- 맞춤형 클래식 솔리테어 플레잉 카드 & 초록 테이블 SVG 일러스트 -->
-            <svg viewBox="0 0 64 64" fill="none">
-              <rect x="4" y="4" width="56" height="56" rx="12" fill="#008000" stroke="#9A917E" stroke-width="2.2"/>
-              <!-- 뒷면 파란 체크 카드 -->
-              <rect x="11" y="13" width="24" height="34" rx="3" fill="#0b3d91" stroke="#ffffff" stroke-width="1.8"/>
-              <path d="M15 20 H31 M15 27 H31 M15 34 H31 M15 41 H31" stroke="#60a5fa" stroke-width="1.2" opacity="0.75"/>
-              <!-- 앞면 에이스 하트 카드 -->
-              <rect x="27" y="17" width="26" height="36" rx="3" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>
-              <text x="31" y="28" fill="#df0000" font-size="10" font-family="Arial Black, sans-serif" font-weight="900">A</text>
-              <path d="M40 31 C40 28.5 36.5 27.5 35.5 30 C34.5 27.5 31 28.5 31 31 C31 34.5 35.5 37.5 35.5 37.5 C35.5 37.5 40 34.5 40 31 Z" transform="translate(4.5, 3) scale(1.15)" fill="#df0000"/>
-            </svg>
-          </div>
-          <div class="card-meta-right">
-            <div class="cat-row">
-              <span class="category-badge">🪟 클래식 Windows</span>
-              <span class="key-badge" title="단축키 6">6</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <div class="card-title-row">
-            <h2 class="card-title">카드놀이</h2>
-            <span class="card-subtitle">CLASSIC SOLITAIRE</span>
-          </div>
-          <p class="card-desc">
-            1장·3장 넘기기, 표준·베가스 점수 규칙, 추억의 카드 뒷면 6종과 전설적인 승리 카드 폭포(Cascade) 연출을 완벽 구현한 클론다이크 솔리테어.
-          </p>
-          <div class="tag-list">
-            <span class="feature-tag">1장·3장 넘기기</span>
-            <span class="feature-tag">추억의 뒷면 6종</span>
-            <span class="feature-tag">승리 카드 폭포</span>
-          </div>
-        </div>
-
-        <div class="card-footer">
-          <span class="file-label">./solitaire.html</span>
-          <span class="play-cta">게임 실행 ▶</span>
-        </div>
-      </a>
-
-      <!-- 7. 사운드 메모리 (Icon & Sound Memory) -->
-      <a href="./memory-v2.html"
-         class="game-card"
-         data-category="memory"
-         data-index="7"
-         style="--card-accent: #5E5473;"
-         aria-label="7번 게임: 사운드 메모리 (Icon &amp; Sound Memory) 실행">
-        <div class="card-top">
-          <div class="icon-box" aria-hidden="true">
-            <!-- 맞춤형 사운드 메모리 4색 벡터 아이콘 패드 & 음표 SVG 일러스트 -->
-            <svg viewBox="0 0 64 64" fill="none">
-              <rect x="4" y="4" width="56" height="56" rx="12" fill="#0f172a" stroke="#B7B09E" stroke-width="2.2"/>
-              <!-- 좌상단 레드 서클 타일 -->
-              <rect x="10" y="10" width="19" height="19" rx="5" fill="#f8fafc"/>
-              <circle cx="19.5" cy="19.5" r="6" fill="#ef4444" stroke="#1e293b" stroke-width="1.4"/>
-              <!-- 우상단 시안 스타 타일 (하이라이트) -->
-              <rect x="35" y="10" width="19" height="19" rx="5" fill="#f8fafc" stroke="#38bdf8" stroke-width="1.8"/>
-              <polygon points="44.5,12.8 46.5,17 51.1,17.6 47.7,20.8 48.6,25.4 44.5,23.2 40.4,25.4 41.3,20.8 37.9,17.6 42.5,17" fill="#06b6d4" stroke="#1e293b" stroke-width="1.1" stroke-linejoin="round"/>
-              <!-- 좌하단 그린 클로버/다이아 타일 -->
-              <rect x="10" y="35" width="19" height="19" rx="5" fill="#f8fafc"/>
-              <polygon points="19.5,38 26,44.5 19.5,51 13,44.5" fill="#22c55e" stroke="#1e293b" stroke-width="1.3" stroke-linejoin="round"/>
-              <!-- 우하단 퍼플 음표 타일 -->
-              <rect x="35" y="35" width="19" height="19" rx="5" fill="#f8fafc"/>
-              <path d="M42.5 48.5V39.5L50 38V47" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="40.5" cy="48.8" r="2.6" fill="#a855f7" stroke="#1e293b" stroke-width="1.1"/>
-              <circle cx="48" cy="47.3" r="2.6" fill="#a855f7" stroke="#1e293b" stroke-width="1.1"/>
-            </svg>
-          </div>
-          <div class="card-meta-right">
-            <div class="cat-row">
-              <span class="category-badge">🧠 메모리 · 두뇌</span>
-              <span class="key-badge" title="단축키 7">7</span>
-            </div>
-            <span class="record-badge" id="memoryRecordBadge">🏆 최고 시퀀스: 0</span>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <div class="card-title-row">
-            <h2 class="card-title">사운드 메모리</h2>
-            <span class="card-subtitle">ICON &amp; SOUND MEMORY</span>
-          </div>
-          <p class="card-desc">
-            순서대로 나타나는 고선명 벡터 아이콘과 사운드를 기억한 뒤 제한 시간 안에 똑같이 입력하는 시청각 순발력·기억력 트레이닝 게임.
-          </p>
-          <div class="tag-list">
-            <span class="feature-tag">20종 랜덤 아이콘</span>
-            <span class="feature-tag">표시·간격 설정</span>
-            <span class="feature-tag">시청각 시퀀스</span>
-          </div>
-        </div>
-
-        <div class="card-footer">
-          <span class="file-label">./memory-v2.html</span>
-          <span class="play-cta">게임 실행 ▶</span>
-        </div>
-      </a>
-
-      <!-- 8. 오픈월드 미스터 두 × 디그더그 (Mr. Do! & Dig Dug 10×10) -->
-      <a href="./mrdo.html"
-         class="game-card"
-         data-category="arcade"
-         data-index="8"
          style="--card-accent: #8F4238;"
-         aria-label="8번 게임: 오픈월드 미스터 두 × 디그더그 (Mr. Do! &amp; Dig Dug 10×10) 실행">
+         aria-label="1번 게임: 오픈월드 미스터 두 4대 레트로 크로스오버 실행">
         <div class="card-top">
           <div class="icon-box" aria-hidden="true">
             <!-- 맞춤형 미스터 두 피에로 & 터널 지형 & 사과/파워볼 SVG 일러스트 -->
@@ -1143,29 +808,424 @@
           <div class="card-meta-right">
             <div class="cat-row">
               <span class="category-badge">⚡ 아케이드</span>
-              <span class="key-badge" title="단축키 8">8</span>
+              <span class="key-badge" title="단축키 1">1</span>
             </div>
             <span class="record-badge" id="mrdoRecordBadge">🏆 최고 기록: 0점</span>
           </div>
         </div>
 
+        <div class="card-banner-wrap">
+          <img src="./mrdo-banner.png"
+               alt="Mr. Do! × Dig Dug × Boulder Dash × Bomberman 크로스오버 일러스트"
+               class="card-banner-img"
+               loading="lazy"
+               onerror="this.parentElement.style.display='none'" />
+          <span class="card-banner-chip">🔥 4-IN-1 RETRO RELAY (ST.1~60)</span>
+        </div>
+
         <div class="card-body">
           <div class="card-title-row">
             <h2 class="card-title">오픈월드 미스터 두</h2>
-            <span class="card-subtitle">MR. DO! × DIG DUG 10×10</span>
+            <span class="card-subtitle">MR. DO! × DIG DUG × BOULDER DASH × BOMBERMAN</span>
           </div>
           <p class="card-desc">
-            10×10(100스테이지) 지하 세계를 지그재그로 돌파하는 로그라이크 아케이드. ST.10·20 보스 스킬 카드 획득과 ST.30 보스 격파 시 디그더그 모드로 대전환됩니다.
+            지그재그 지하 세계를 돌파하며 미스터 두(ST.1~20) → 디그더그(ST.21~40) → 볼더 대시(ST.41~50) → 봄버맨(ST.51~60)으로 진화하는 4대 레트로 로그라이크 크로스오버!
           </p>
           <div class="tag-list">
-            <span class="feature-tag">100스테이지 로그라이크</span>
-            <span class="feature-tag">ST.30 디그더그 전환</span>
-            <span class="feature-tag">스킬 카드 &amp; EXTRA</span>
+            <span class="feature-tag">4대 아케이드 릴레이</span>
+            <span class="feature-tag">ST.51 봄버맨 모드</span>
+            <span class="feature-tag">보스 &amp; 스킬 카드</span>
           </div>
         </div>
 
         <div class="card-footer">
           <span class="file-label">./mrdo.html</span>
+          <span class="play-cta">게임 실행 ▶</span>
+        </div>
+      </a>
+
+      <!-- 2. 스네이크 (Arcade Snake) -->
+      <a href="./snake.html"
+         class="game-card"
+         data-category="arcade"
+         data-index="2"
+         style="--card-accent: #52734D;"
+         aria-label="2번 게임: 스네이크 (Arcade Snake) 실행">
+        <div class="card-top">
+          <div class="icon-box" aria-hidden="true">
+            <!-- 맞춤형 스네이크 & 사과 & 골든스타 SVG 일러스트 -->
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="4" y="4" width="56" height="56" rx="12" fill="#182232" stroke="#B7B09E" stroke-width="2.2"/>
+              <!-- 스네이크 몸통 및 머리 -->
+              <rect x="12" y="36" width="11" height="11" rx="3.5" fill="#16a34a" stroke="#090d16" stroke-width="1.5"/>
+              <rect x="12" y="24" width="11" height="11" rx="3.5" fill="#22c55e" stroke="#090d16" stroke-width="1.5"/>
+              <rect x="24" y="24" width="11" height="11" rx="3.5" fill="#16a34a" stroke="#090d16" stroke-width="1.5"/>
+              <rect x="36" y="24" width="12" height="12" rx="4" fill="#a3e635" stroke="#090d16" stroke-width="1.6"/>
+              <circle cx="44" cy="27.5" r="1.7" fill="#090d16"/>
+              <circle cx="44" cy="32.5" r="1.7" fill="#090d16"/>
+              <!-- 빨간 사과 -->
+              <circle cx="45" cy="45" r="6" fill="#ef4444" stroke="#090d16" stroke-width="1.4"/>
+              <circle cx="43.2" cy="43.2" r="1.5" fill="#ffffff"/>
+              <ellipse cx="46.8" cy="38.2" rx="2.5" ry="1.3" transform="rotate(-25 46.8 38.2)" fill="#4ade80"/>
+              <!-- 황금 스타 -->
+              <polygon points="20,11 21.8,14.8 26,15.3 22.9,18.2 23.7,22.3 20,20.2 16.3,22.3 17.1,18.2 14,15.3 18.2,14.8" fill="#facc15"/>
+            </svg>
+          </div>
+          <div class="card-meta-right">
+            <div class="cat-row">
+              <span class="category-badge">⚡ 아케이드</span>
+              <span class="key-badge" title="단축키 2">2</span>
+            </div>
+            <span class="record-badge" id="snakeRecordBadge">🏆 최고 기록: 0점</span>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">스네이크</h2>
+            <span class="card-subtitle">ARCADE SNAKE</span>
+          </div>
+          <p class="card-desc">
+            클래식 벽충돌·포털 벽통과 모드와 4방향 십자키·좌우 회전 조작을 지원하는 고가시성 아케이드 스네이크. 사과와 황금 스타를 획득해 최고 점수에 도전하세요.
+          </p>
+          <div class="tag-list">
+            <span class="feature-tag">벽충돌 / 포털</span>
+            <span class="feature-tag">2배 가속</span>
+            <span class="feature-tag">콤보 시스템</span>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <span class="file-label">./snake.html</span>
+          <span class="play-cta">게임 실행 ▶</span>
+        </div>
+      </a>
+
+      <!-- 3. 네온 쿼스 (NEON QUARTH) -->
+      <a href="./neon_quarth.html"
+         class="game-card"
+         data-category="arcade"
+         data-index="3"
+         style="--card-accent: #4A6B78;"
+         aria-label="3번 게임: 네온 쿼스 (NEON QUARTH) 실행">
+        <div class="card-top">
+          <div class="icon-box" aria-hidden="true">
+            <!-- 맞춤형 네온 쿼스 블록 홀 & 스타파이터 SVG 일러스트 -->
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="4" y="4" width="56" height="56" rx="12" fill="#0c1326" stroke="#B7B09E" stroke-width="2.2"/>
+              <!-- 상단 하강 도형 (빈 홈 포함) -->
+              <rect x="15" y="10" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
+              <rect x="27" y="10" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
+              <rect x="39" y="10" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
+              <rect x="15" y="22" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
+              <rect x="27" y="22" width="10" height="10" rx="2.5" fill="rgba(56,189,248,0.2)" stroke="#67e8f9" stroke-width="1.3" stroke-dasharray="2.5 2"/>
+              <rect x="39" y="22" width="10" height="10" rx="2.5" fill="#e879f9" stroke="#a21caf" stroke-width="1.2"/>
+              <!-- 발사된 에너지 사각 탄환 -->
+              <rect x="28.5" y="35" width="7" height="7" rx="2" fill="#ecfeff" stroke="#22d3ee" stroke-width="1.5"/>
+              <!-- 하단 네온 우주선 -->
+              <polygon points="32,44 42,56 35,53.5 32,56 29,53.5 22,56" fill="#e2e8f0" stroke="#38bdf8" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <div class="card-meta-right">
+            <div class="cat-row">
+              <span class="category-badge">⚡ 아케이드</span>
+              <span class="key-badge" title="단축키 3">3</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">네온 쿼스</h2>
+            <span class="card-subtitle">NEON QUARTH</span>
+          </div>
+          <p class="card-desc">
+            하강하는 블록 군단에 단발 에너지 블록을 쏘아 정사각형·직사각형으로 완성해 소멸시키는 10스테이지 블록 홀 슈팅 아케이드.
+          </p>
+          <div class="tag-list">
+            <span class="feature-tag">전 10스테이지</span>
+            <span class="feature-tag">듀얼 드롭</span>
+            <span class="feature-tag">골드 보스 &amp; 은색 폭파</span>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <span class="file-label">./neon_quarth.html</span>
+          <span class="play-cta">게임 실행 ▶</span>
+        </div>
+      </a>
+
+      <!-- 4. 창고지기 (소코반 퍼즐) -->
+      <a href="./code_artifact.html"
+         class="game-card"
+         data-category="puzzle"
+         data-index="4"
+         style="--card-accent: #9C6639;"
+         aria-label="4번 게임: 창고지기 (소코반 퍼즐) 실행">
+        <div class="card-top">
+          <div class="icon-box" aria-hidden="true">
+            <!-- 맞춤형 소코반 나무 상자 & 적벽돌 & 초록 목표점 SVG 일러스트 -->
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="4" y="4" width="56" height="56" rx="12" fill="#242c38" stroke="#B7B09E" stroke-width="2.2"/>
+              <!-- 우상단 초록 목표 다이아몬드 -->
+              <polygon points="46,12 53,19 46,26 39,19" fill="#10b981" stroke="#a7f3d0" stroke-width="1.5"/>
+              <!-- 황금빛 나무 상자 -->
+              <rect x="14" y="22" width="24" height="24" rx="4" fill="#eab308" stroke="#fef08a" stroke-width="1.8"/>
+              <path d="M18 26 L34 42 M34 26 L18 42" stroke="#854d0e" stroke-width="2.6" stroke-linecap="round"/>
+              <!-- 안전모 캐릭터 아이콘 -->
+              <circle cx="47" cy="44" r="6.5" fill="#fde68a"/>
+              <path d="M40 42 A7 7 0 0 1 54 42 Z" fill="#f59e0b"/>
+              <rect x="39" y="41" width="16" height="2.6" rx="1.3" fill="#fbbf24"/>
+            </svg>
+          </div>
+          <div class="card-meta-right">
+            <div class="cat-row">
+              <span class="category-badge">🧩 퍼즐 · 보드</span>
+              <span class="key-badge" title="단축키 4">4</span>
+            </div>
+            <span class="record-badge cleared" id="sokobanRecordBadge">✅ 클리어: 0 / 20</span>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">창고지기</h2>
+            <span class="card-subtitle">SOKOBAN PUZZLE</span>
+          </div>
+          <p class="card-desc">
+            입문부터 달인까지 엄선된 20개 스테이지에서 나무 상자를 밀어 목표 지점에 모두 안착시키는 정통 소코반 두뇌 퍼즐.
+          </p>
+          <div class="tag-list">
+            <span class="feature-tag">20 스테이지</span>
+            <span class="feature-tag">무제한 실행 취소</span>
+            <span class="feature-tag">터치 스와이프</span>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <span class="file-label">./code_artifact.html</span>
+          <span class="play-cta">게임 실행 ▶</span>
+        </div>
+      </a>
+
+      <!-- 5. 프리미엄 오셀로 (Reversi) -->
+      <a href="./reversi.html"
+         class="game-card"
+         data-category="puzzle"
+         data-index="5"
+         style="--card-accent: #3F6A58;"
+         aria-label="5번 게임: 프리미엄 오셀로 (Reversi) 실행">
+        <div class="card-top">
+          <div class="icon-box" aria-hidden="true">
+            <!-- 맞춤형 오셀로 그린 보드 & 흑백 3D 디스크 SVG 일러스트 -->
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="4" y="4" width="56" height="56" rx="12" fill="#047857" stroke="#3e2723" stroke-width="2.6"/>
+              <line x1="32" y1="6" x2="32" y2="58" stroke="#022c22" stroke-width="1.6"/>
+              <line x1="6" y1="32" x2="58" y2="32" stroke="#022c22" stroke-width="1.6"/>
+              <!-- 백돌 2개 -->
+              <circle cx="20" cy="20" r="8.5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+              <circle cx="44" cy="44" r="8.5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+              <!-- 흑돌 2개 -->
+              <circle cx="44" cy="20" r="8.5" fill="#18181b" stroke="#52525b" stroke-width="1.5"/>
+              <circle cx="41.5" cy="17.5" r="2.2" fill="#71717a"/>
+              <circle cx="20" cy="44" r="8.5" fill="#18181b" stroke="#52525b" stroke-width="1.5"/>
+              <circle cx="17.5" cy="41.5" r="2.2" fill="#71717a"/>
+            </svg>
+          </div>
+          <div class="card-meta-right">
+            <div class="cat-row">
+              <span class="category-badge">🧩 퍼즐 · 보드</span>
+              <span class="key-badge" title="단축키 5">5</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">프리미엄 오셀로</h2>
+            <span class="card-subtitle">REVERSI STRATEGY</span>
+          </div>
+          <p class="card-desc">
+            입체적인 3D 돌 회전 연출과 3단계 AI(쉬움·보통·미니맥스 어려움), 2인 로컬 대전 및 실시간 전략 힌트를 갖춘 정통 보드게임.
+          </p>
+          <div class="tag-list">
+            <span class="feature-tag">1P AI / 2P 대전</span>
+            <span class="feature-tag">미니맥스 AI</span>
+            <span class="feature-tag">전략 힌트 &amp; 무르기</span>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <span class="file-label">./reversi.html</span>
+          <span class="play-cta">게임 실행 ▶</span>
+        </div>
+      </a>
+
+      <!-- 6. 지뢰 찾기 (Classic Minesweeper) -->
+      <a href="./minesweeper.html"
+         class="game-card"
+         data-category="classic"
+         data-index="6"
+         style="--card-accent: #4E5E75;"
+         aria-label="6번 게임: 지뢰 찾기 (Classic Minesweeper) 실행">
+        <div class="card-top">
+          <div class="icon-box" aria-hidden="true">
+            <!-- 맞춤형 클래식 윈도우 지뢰 찾기 베벨 & 스마일 & 깃발/지뢰 SVG 일러스트 -->
+            <svg viewBox="0 0 64 64" fill="none" shape-rendering="crispEdges">
+              <rect x="4" y="4" width="56" height="56" fill="#c0c0c0" stroke="#808080" stroke-width="2"/>
+              <rect x="6" y="6" width="52" height="10" fill="#000080"/>
+              <!-- 노란 스마일 -->
+              <circle cx="32" cy="24" r="6" fill="#ffff00" stroke="#000000" stroke-width="1.3"/>
+              <rect x="29.5" y="22" width="1.6" height="1.6" fill="#000000"/>
+              <rect x="33" y="22" width="1.6" height="1.6" fill="#000000"/>
+              <path d="M29.5 26 H34.5" stroke="#000000" stroke-width="1.3"/>
+              <!-- 하단 타일 3칸 (숫자 1, 깃발, 지뢰) -->
+              <rect x="9" y="34" width="14" height="20" fill="#dfdfdf" stroke="#808080" stroke-width="1.2"/>
+              <text x="16" y="48" text-anchor="middle" fill="#0000ff" font-size="13" font-family="Arial Black, sans-serif" font-weight="900">1</text>
+              <rect x="25" y="34" width="14" height="20" fill="#c0c0c0" stroke="#ffffff" stroke-width="1.5"/>
+              <polygon points="34,38 28,41 34,44" fill="#ff0000"/>
+              <rect x="33" y="38" width="1.5" height="11" fill="#000000"/>
+              <rect x="30" y="49" width="7" height="2" fill="#000000"/>
+              <rect x="41" y="34" width="14" height="20" fill="#ff0000" stroke="#808080" stroke-width="1.2"/>
+              <circle cx="48" cy="44" r="4.2" fill="#000000"/>
+              <rect x="47.2" y="38" width="1.6" height="12" fill="#000000"/>
+              <rect x="42" y="43.2" width="12" height="1.6" fill="#000000"/>
+              <rect x="46" y="42" width="1.8" height="1.8" fill="#ffffff"/>
+            </svg>
+          </div>
+          <div class="card-meta-right">
+            <div class="cat-row">
+              <span class="category-badge">🪟 클래식 Windows</span>
+              <span class="key-badge" title="단축키 6">6</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">지뢰 찾기</h2>
+            <span class="card-subtitle">CLASSIC MINESWEEPER</span>
+          </div>
+          <p class="card-desc">
+            Windows 95/98 시절의 3D 베벨 창과 7-세그먼트 LED 전광판, 초·중·고급 및 사용자 지정 필드, 좌+우 동시 클릭(Chording)을 그대로 재현한 지뢰 찾기.
+          </p>
+          <div class="tag-list">
+            <span class="feature-tag">초·중·고급 / 커스텀</span>
+            <span class="feature-tag">좌+우 동시클릭</span>
+            <span class="feature-tag">모바일 깃발 모드</span>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <span class="file-label">./minesweeper.html</span>
+          <span class="play-cta">게임 실행 ▶</span>
+        </div>
+      </a>
+
+      <!-- 7. 카드놀이 (Classic Solitaire) -->
+      <a href="./solitaire.html"
+         class="game-card"
+         data-category="classic"
+         data-index="7"
+         style="--card-accent: #765864;"
+         aria-label="7번 게임: 카드놀이 (Classic Solitaire) 실행">
+        <div class="card-top">
+          <div class="icon-box" aria-hidden="true">
+            <!-- 맞춤형 클래식 솔리테어 플레잉 카드 & 초록 테이블 SVG 일러스트 -->
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="4" y="4" width="56" height="56" rx="12" fill="#008000" stroke="#9A917E" stroke-width="2.2"/>
+              <!-- 뒷면 파란 체크 카드 -->
+              <rect x="11" y="13" width="24" height="34" rx="3" fill="#0b3d91" stroke="#ffffff" stroke-width="1.8"/>
+              <path d="M15 20 H31 M15 27 H31 M15 34 H31 M15 41 H31" stroke="#60a5fa" stroke-width="1.2" opacity="0.75"/>
+              <!-- 앞면 에이스 하트 카드 -->
+              <rect x="27" y="17" width="26" height="36" rx="3" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>
+              <text x="31" y="28" fill="#df0000" font-size="10" font-family="Arial Black, sans-serif" font-weight="900">A</text>
+              <path d="M40 31 C40 28.5 36.5 27.5 35.5 30 C34.5 27.5 31 28.5 31 31 C31 34.5 35.5 37.5 35.5 37.5 C35.5 37.5 40 34.5 40 31 Z" transform="translate(4.5, 3) scale(1.15)" fill="#df0000"/>
+            </svg>
+          </div>
+          <div class="card-meta-right">
+            <div class="cat-row">
+              <span class="category-badge">🪟 클래식 Windows</span>
+              <span class="key-badge" title="단축키 7">7</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">카드놀이</h2>
+            <span class="card-subtitle">CLASSIC SOLITAIRE</span>
+          </div>
+          <p class="card-desc">
+            1장·3장 넘기기, 표준·베가스 점수 규칙, 추억의 카드 뒷면 6종과 전설적인 승리 카드 폭포(Cascade) 연출을 완벽 구현한 클론다이크 솔리테어.
+          </p>
+          <div class="tag-list">
+            <span class="feature-tag">1장·3장 넘기기</span>
+            <span class="feature-tag">추억의 뒷면 6종</span>
+            <span class="feature-tag">승리 카드 폭포</span>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <span class="file-label">./solitaire.html</span>
+          <span class="play-cta">게임 실행 ▶</span>
+        </div>
+      </a>
+
+      <!-- 8. 사운드 메모리 (Icon & Sound Memory) -->
+      <a href="./memory-v2.html"
+         class="game-card"
+         data-category="memory"
+         data-index="8"
+         style="--card-accent: #5E5473;"
+         aria-label="8번 게임: 사운드 메모리 (Icon &amp; Sound Memory) 실행">
+        <div class="card-top">
+          <div class="icon-box" aria-hidden="true">
+            <!-- 맞춤형 사운드 메모리 4색 벡터 아이콘 패드 & 음표 SVG 일러스트 -->
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="4" y="4" width="56" height="56" rx="12" fill="#0f172a" stroke="#B7B09E" stroke-width="2.2"/>
+              <!-- 좌상단 레드 서클 타일 -->
+              <rect x="10" y="10" width="19" height="19" rx="5" fill="#f8fafc"/>
+              <circle cx="19.5" cy="19.5" r="6" fill="#ef4444" stroke="#1e293b" stroke-width="1.4"/>
+              <!-- 우상단 시안 스타 타일 (하이라이트) -->
+              <rect x="35" y="10" width="19" height="19" rx="5" fill="#f8fafc" stroke="#38bdf8" stroke-width="1.8"/>
+              <polygon points="44.5,12.8 46.5,17 51.1,17.6 47.7,20.8 48.6,25.4 44.5,23.2 40.4,25.4 41.3,20.8 37.9,17.6 42.5,17" fill="#06b6d4" stroke="#1e293b" stroke-width="1.1" stroke-linejoin="round"/>
+              <!-- 좌하단 그린 클로버/다이아 타일 -->
+              <rect x="10" y="35" width="19" height="19" rx="5" fill="#f8fafc"/>
+              <polygon points="19.5,38 26,44.5 19.5,51 13,44.5" fill="#22c55e" stroke="#1e293b" stroke-width="1.3" stroke-linejoin="round"/>
+              <!-- 우하단 퍼플 음표 타일 -->
+              <rect x="35" y="35" width="19" height="19" rx="5" fill="#f8fafc"/>
+              <path d="M42.5 48.5V39.5L50 38V47" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="40.5" cy="48.8" r="2.6" fill="#a855f7" stroke="#1e293b" stroke-width="1.1"/>
+              <circle cx="48" cy="47.3" r="2.6" fill="#a855f7" stroke="#1e293b" stroke-width="1.1"/>
+            </svg>
+          </div>
+          <div class="card-meta-right">
+            <div class="cat-row">
+              <span class="category-badge">🧠 메모리 · 두뇌</span>
+              <span class="key-badge" title="단축키 8">8</span>
+            </div>
+            <span class="record-badge" id="memoryRecordBadge">🏆 최고 시퀀스: 0</span>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">사운드 메모리</h2>
+            <span class="card-subtitle">ICON &amp; SOUND MEMORY</span>
+          </div>
+          <p class="card-desc">
+            순서대로 나타나는 고선명 벡터 아이콘과 사운드를 기억한 뒤 제한 시간 안에 똑같이 입력하는 시청각 순발력·기억력 트레이닝 게임.
+          </p>
+          <div class="tag-list">
+            <span class="feature-tag">20종 랜덤 아이콘</span>
+            <span class="feature-tag">표시·간격 설정</span>
+            <span class="feature-tag">시청각 시퀀스</span>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <span class="file-label">./memory-v2.html</span>
           <span class="play-cta">게임 실행 ▶</span>
         </div>
       </a>
@@ -1289,6 +1349,8 @@
           <span class="play-cta">게임 실행 ▶</span>
         </div>
       </a>
+
+    
 
     </main>
 
