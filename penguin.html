@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>펭귄 집 찾기 - 남극 빙판 퍼즐</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    color: #eaf8ff;
+    font-family: 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 12px; touch-action: none;
+    background:
+      radial-gradient(ellipse 80% 38% at 18% 0%, rgba(70, 255, 190, 0.30), transparent 62%),
+      radial-gradient(ellipse 70% 34% at 88% 4%, rgba(140, 120, 255, 0.26), transparent 62%),
+      radial-gradient(1.5px 1.5px at 12% 8%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 38% 4%, #fff, transparent),
+      radial-gradient(1px 1px at 63% 10%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 82% 6%, #fff, transparent),
+      radial-gradient(1px 1px at 92% 14%, #fff, transparent),
+      linear-gradient(180deg, #06162b 0%, #0b2d4f 55%, #124a74 100%);
+    background-attachment: fixed;
+  }
+  .wrap { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 10px; }
+  .title { text-align: center; line-height: 1.25; }
+  .title h1 { font-size: 21px; font-weight: 800; letter-spacing: 0.5px; text-shadow: 0 2px 10px rgba(80, 200, 255, 0.45); }
+  .title p { font-size: 12px; color: #9cc8e6; margin-top: 3px; }
+  .hud {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(10, 38, 70, 0.72); border: 1px solid rgba(150, 215, 245, 0.35);
+    border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 700;
+    backdrop-filter: blur(4px);
+  }
+  .hud span.accent { color: #7fd6ff; }
+  .hud span.gold { color: #ffd166; }
+  .stages { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; }
+  .stg-btn {
+    background: rgba(20, 60, 98, 0.75); color: #9cc8e6; border: 1px solid rgba(120, 190, 230, 0.35);
+    border-radius: 6px; padding: 6px 0; font-size: 12px; font-weight: 700;
+    cursor: pointer; transition: 0.15s; text-align: center;
+  }
+  .stg-btn:hover { border-color: #8fdcff; color: #fff; }
+  .stg-btn.active { background: #2a9df4; color: #fff; border-color: #bfe9ff; }
+  .stg-btn.cleared { border-color: #ffd166; color: #ffd166; }
+  .stg-btn.active.cleared { color: #fff; }
+  canvas {
+    width: 100%; aspect-ratio: 1 / 1; background: #0e3f6b;
+    border: 2px solid rgba(190, 235, 255, 0.6); border-radius: 16px;
+    box-shadow: 0 10px 32px rgba(0, 10, 30, 0.55), 0 0 28px rgba(90, 200, 255, 0.18); display: block;
+  }
+  .controls { display: flex; gap: 8px; justify-content: space-between; }
+  button.ctrl {
+    flex: 1; background: rgba(18, 58, 98, 0.8); color: #d6f1ff; border: 1px solid rgba(130, 200, 240, 0.45);
+    border-radius: 9px; padding: 9px 6px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  button.ctrl:hover { background: rgba(30, 85, 135, 0.9); border-color: #8fdcff; }
+  button.ctrl.hint { color: #ffd166; border-color: rgba(255, 209, 102, 0.5); }
+  .legend {
+    display: flex; justify-content: center; gap: 6px 14px; flex-wrap: wrap;
+    font-size: 12px; color: #9cc8e6;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="title">
+    <h1>🐧 펭귄, 집에 가는 길</h1>
+    <p>남극 빙판을 미끄러져 이글루 앞에 딱 멈춰 서세요</p>
+  </div>
+
+  <div class="hud">
+    <div>단계 <span id="uiStage" class="accent">1 / 15</span></div>
+    <div>이동 <span id="uiMoves">0</span> / 최단 <span id="uiPar" class="gold">3</span></div>
+    <div id="uiStatus" style="color:#7be0a0; font-size:12px;">READY</div>
+  </div>
+
+  <div class="stages" id="stageBar"></div>
+
+  <canvas id="board" width="504" height="504"></canvas>
+
+  <div class="controls">
+    <button class="ctrl" id="btnUndo">↩ 되돌리기 (Z)</button>
+    <button class="ctrl" id="btnReset">↻ 재시작 (R)</button>
+    <button class="ctrl hint" id="btnHint">🐾 발자국 힌트 (H)</button>
+    <button class="ctrl" id="btnNext">다음 판 ▶</button>
+  </div>
+
+  <div class="legend">
+    <span>🧊 얼음: 끝까지 미끄러짐</span>
+    <span>🪨 바위: 앞에서 멈춤</span>
+    <span>❄️ 눈더미(7판~): 밟으면 멈춤</span>
+    <span>🕳️ 얼음구멍(10판~): 같은 색 구멍으로 이동</span>
+    <span>🏠 이글루: 위에 멈추면 도착</span>
+  </div>
+</div>
+
+<script>
+const cvs = document.getElementById('board');
+const ctx = cvs.getContext('2d');
+const W = 504;
+
+// 0:ICE, 1:ROCK, 2:SNOW, 3:HOLE_A1, 4:HOLE_A2, 5:HOLE_B1, 6:HOLE_B2
+const STAGE_CONFIGS = [
+  { n: 6,  par: 3,  rocks: 0.17, snow: 0, portals: 0, seed: 101 },
+  { n: 6,  par: 4,  rocks: 0.19, snow: 0, portals: 0, seed: 203 },
+  { n: 7,  par: 5,  rocks: 0.19, snow: 0, portals: 0, seed: 307 },
+  { n: 7,  par: 6,  rocks: 0.20, snow: 0, portals: 0, seed: 409 },
+  { n: 8,  par: 7,  rocks: 0.20, snow: 0, portals: 0, seed: 521 },
+  { n: 8,  par: 8,  rocks: 0.21, snow: 0, portals: 0, seed: 613 },
+  { n: 9,  par: 9,  rocks: 0.20, snow: 2, portals: 0, seed: 733 },
+  { n: 9,  par: 10, rocks: 0.21, snow: 2, portals: 0, seed: 829 },
+  { n: 10, par: 11, rocks: 0.21, snow: 3, portals: 0, seed: 941 },
+  { n: 10, par: 12, rocks: 0.20, snow: 2, portals: 1, seed: 1051 },
+  { n: 11, par: 13, rocks: 0.21, snow: 3, portals: 1, seed: 1171 },
+  { n: 11, par: 14, rocks: 0.22, snow: 3, portals: 1, seed: 1289 },
+  { n: 12, par: 15, rocks: 0.22, snow: 3, portals: 1, seed: 1399 },
+  { n: 13, par: 16, rocks: 0.22, snow: 4, portals: 2, seed: 1511 },
+  { n: 14, par: 18, rocks: 0.23, snow: 4, portals: 2, seed: 1627 }
+];
+
+const DIRS = [
+  { dr: -1, dc: 0 }, // UP
+  { dr: 0,  dc: 1 }, // RIGHT
+  { dr: 1,  dc: 0 }, // DOWN
+  { dr: 0,  dc: -1 } // LEFT
+];
+
+// Web Audio Synth
+let actx = null;
+function initAudio() {
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) actx = new AC();
+  }
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+function sfx(f1, f2, dur, type = 'sine', vol = 0.07) {
+  if (!actx) return;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f1, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(actx.destination);
+  o.start(t); o.stop(t + dur);
+}
+
+// Deterministic PRNG
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Core ice sliding transition
+function slide(grid, n, sr, sc, dr, dc) {
+  let r = sr, c = sc, steps = 0;
+  const maxSteps = n * 4;
+  const path = [];
+  let usedSpecial = false;
+
+  while (true) {
+    const nr = r + dr, nc = c + dc;
+    if (nr < 0 || nr >= n || nc < 0 || nc >= n) break;
+    const t = grid[nr * n + nc];
+    if (t === 1) break; // Rock stops before entering
+
+    r = nr; c = nc; steps++;
+    path.push({ r, c, warped: false });
+    if (steps > maxSteps) return { r, c, path, loop: true, usedSpecial };
+
+    if (t === 2) { // Snow stops immediately on tile
+      usedSpecial = true;
+      break;
+    }
+    if (t >= 3) { // Warp hole pair (3<->4, 5<->6)
+      const partner = (t === 3) ? 4 : (t === 4) ? 3 : (t === 5) ? 6 : 5;
+      const pIdx = grid.indexOf(partner);
+      if (pIdx !== -1) {
+        r = (pIdx / n) | 0;
+        c = pIdx % n;
+        usedSpecial = true;
+        path.push({ r, c, warped: true });
+      }
+    }
+  }
+  return { r, c, path, loop: false, usedSpecial };
+}
+
+function analyzeBoard(grid, n) {
+  const dist = new Int16Array(n * n).fill(-1);
+  const spec = new Uint8Array(n * n);
+  const q = [0];
+  dist[0] = 0;
+
+  for (let head = 0; head < q.length; head++) {
+    const u = q[head], ur = (u / n) | 0, uc = u % n, d = dist[u];
+    for (let dir = 0; dir < 4; dir++) {
+      const res = slide(grid, n, ur, uc, DIRS[dir].dr, DIRS[dir].dc);
+      if (res.loop) return null; // Reject boards with infinite portal loops
+      const v = res.r * n + res.c;
+      if (dist[v] === -1) {
+        dist[v] = d + 1;
+        spec[v] = spec[u] | (res.usedSpecial ? 1 : 0);
+        q.push(v);
+      }
+    }
+  }
+  return { dist, spec };
+}
+
+function buildAllStages() {
+  const list = [];
+  let prevPar = 2;
+
+  for (let idx = 0; idx < STAGE_CONFIGS.length; idx++) {
+    const cfg = STAGE_CONFIGS[idx];
+    const n = cfg.n;
+    const targetPar = Math.max(cfg.par, prevPar + 1);
+    const rand = mulberry32(cfg.seed);
+    let best = null, bestScore = -1;
+
+    for (let trial = 0; trial < 850; trial++) {
+      const grid = new Uint8Array(n * n);
+
+      // Break perimeter wall hugging
+      grid[2 + ((rand() * (n - 3)) | 0)] = 1;
+      grid[(2 + ((rand() * (n - 3)) | 0)) * n] = 1;
+      grid[(n - 1) * n + 1 + ((rand() * (n - 2)) | 0)] = 1;
+      grid[(1 + ((rand() * (n - 2)) | 0)) * n + (n - 1)] = 1;
+
+      const rockCount = Math.floor(n * n * cfg.rocks);
+      for (let k = 0; k < rockCount; k++) {
+        const p = (rand() * n * n) | 0;
+        if (p !== 0 && p !== 1 && p !== n) grid[p] = 1;
+      }
+
+      // Place snow pads
+      let placed = 0, guard = 0;
+      while (placed < cfg.snow && guard++ < 80) {
+        const p = (rand() * n * n) | 0;
+        if (p > 1 && p !== n && grid[p] === 0) { grid[p] = 2; placed++; }
+      }
+
+      // Place portal pairs
+      let okPortals = true;
+      for (let pair = 0; pair < cfg.portals; pair++) {
+        const tA = 3 + pair * 2, tB = tA + 1;
+        let pA = -1, pB = -1, tries = 0;
+        while (tries++ < 80 && (pA === -1 || pB === -1)) {
+          const p = (rand() * n * n) | 0;
+          if (p > 1 && p !== n && grid[p] === 0) {
+            if (pA === -1) { pA = p; grid[p] = tA; }
+            else { pB = p; grid[p] = tB; }
+          }
+        }
+        if (pA === -1 || pB === -1) okPortals = false;
+      }
+      if (!okPortals) continue;
+
+      const res = analyzeBoard(grid, n);
+      if (!res) continue;
+
+      const needsSpec = (cfg.snow > 0 || cfg.portals > 0);
+      for (let i = 1; i < n * n; i++) {
+        if (grid[i] !== 0 || res.dist[i] <= 0) continue;
+        const ir = (i / n) | 0, ic = i % n;
+        if (ir + ic < 3) continue;
+        const d = res.dist[i];
+        const spBonus = (needsSpec && res.spec[i]) ? 60 : 0;
+
+        let sc = d * 40 + spBonus;
+        if (d === targetPar) sc = 10000 + spBonus + (ir + ic);
+        else if (d === targetPar + 1) sc = 8500 + spBonus + (ir + ic);
+        else if (d > prevPar && d < targetPar) sc = 5000 + d * 100 + spBonus;
+        else if (d > targetPar + 1 && d <= targetPar + 3) sc = 4200 - (d - targetPar) * 90 + spBonus;
+
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = { grid: grid.slice(), n, sr: 0, sc: 0, gr: ir, gc: ic, par: d };
+        }
+      }
+      if (bestScore >= (needsSpec ? 10060 : 10004)) break;
+    }
+    prevPar = best.par;
+    list.push(best);
+  }
+  return list;
+}
+
+// Live BFS solver from player's current cell (for hint & dead-end warning)
+function solveFrom(st, pr, pc) {
+  const n = st.n, start = pr * n + pc, goal = st.gr * n + st.gc;
+  if (start === goal) return { moves: 0, dir: -1, path: [] };
+  const dist = new Int16Array(n * n).fill(-1);
+  const firstDir = new Int8Array(n * n).fill(-1);
+  const q = [start];
+  dist[start] = 0;
+
+  for (let head = 0; head < q.length; head++) {
+    const u = q[head], ur = (u / n) | 0, uc = u % n;
+    for (let dir = 0; dir < 4; dir++) {
+      const res = slide(st.grid, n, ur, uc, DIRS[dir].dr, DIRS[dir].dc);
+      const v = res.r * n + res.c;
+      if (dist[v] === -1) {
+        dist[v] = dist[u] + 1;
+        firstDir[v] = (u === start) ? dir : firstDir[u];
+        if (v === goal) {
+          const d0 = firstDir[v];
+          const firstSlide = slide(st.grid, n, pr, pc, DIRS[d0].dr, DIRS[d0].dc);
+          return { moves: dist[v], dir: d0, path: firstSlide.path };
+        }
+        q.push(v);
+      }
+    }
+  }
+  return null;
+}
+
+const STAGES = buildAllStages();
+const clearedMap = new Uint8Array(15);
+let curIdx = 0;
+let player = { r: 0, c: 0, drawX: 0, drawY: 0 };
+let history = [];
+let anim = null;
+let hintPath = null;
+let cleared = false;
+let stuck = false;
+let particles = [];
+
+const uiStage = document.getElementById('uiStage');
+const uiMoves = document.getElementById('uiMoves');
+const uiPar = document.getElementById('uiPar');
+const uiStatus = document.getElementById('uiStatus');
+const stageBar = document.getElementById('stageBar');
+
+function renderStageButtons() {
+  stageBar.innerHTML = '';
+  for (let i = 0; i < 15; i++) {
+    const b = document.createElement('button');
+    b.className = 'stg-btn' + (i === curIdx ? ' active' : '') + (clearedMap[i] ? ' cleared' : '');
+    b.textContent = i + 1;
+    b.onclick = () => loadStage(i);
+    stageBar.appendChild(b);
+  }
+}
+
+function loadStage(idx) {
+  curIdx = idx;
+  const st = STAGES[curIdx];
+  player.r = st.sr; player.c = st.sc;
+  player.drawX = st.sc; player.drawY = st.sr;
+  history = []; anim = null; hintPath = null;
+  cleared = false; stuck = false; particles = [];
+  syncHUD();
+  renderStageButtons();
+}
+
+function syncHUD() {
+  const st = STAGES[curIdx];
+  uiStage.textContent = `${curIdx + 1} / 15 (${st.n}×${st.n})`;
+  uiMoves.textContent = history.length;
+  uiPar.textContent = st.par;
+
+  if (cleared) {
+    const stars = history.length <= st.par ? '★★★ 완벽해요!' : (history.length <= st.par + 2 ? '★★ 집 도착!' : '★ 집 도착!');
+    uiStatus.style.color = '#ffd166';
+    uiStatus.textContent = stars;
+  } else if (stuck) {
+    uiStatus.style.color = '#ff7b7b';
+    uiStatus.textContent = '⚠ 갇혔어요 (Z 되돌리기)';
+  } else {
+    uiStatus.style.color = '#7be0a0';
+    uiStatus.textContent = curIdx >= 9 ? '얼음구멍 빙하' : (curIdx >= 6 ? '눈더미 평원' : '빙판 해안');
+  }
+}
+
+function finishSlide() {
+  if (!anim) return;
+  const st = STAGES[curIdx];
+  player.r = anim.targetR;
+  player.c = anim.targetC;
+  player.drawX = player.c;
+  player.drawY = player.r;
+  const tile = st.grid[player.r * st.n + player.c];
+  anim = null;
+
+  if (player.r === st.gr && player.c === st.gc) {
+    cleared = true;
+    clearedMap[curIdx] = 1;
+    renderStageButtons();
+    sfx(523, 1046, 0.28, 'triangle', 0.11);
+    const cols = ['#ffd166', '#7fd6ff', '#ffffff', '#ff8fb8'];
+    for (let i = 0; i < 28; i++) {
+      const life = 32 + Math.random() * 16;
+      particles.push({
+        x: player.c + 0.5, y: player.r + 0.5,
+        vx: (Math.random() - 0.5) * 0.18, vy: (Math.random() - 0.5) * 0.18,
+        life, max: life, size: 5, color: cols[i % 4]
+      });
+    }
+  } else {
+    sfx(tile === 2 ? 150 : 260, tile === 2 ? 90 : 140, 0.06, 'triangle', 0.06);
+    stuck = (solveFrom(st, player.r, player.c) === null);
+  }
+  syncHUD();
+}
+
+function moveDir(dirIdx) {
+  initAudio();
+  if (anim) finishSlide();
+  if (cleared) {
+    if (curIdx < 14) loadStage(curIdx + 1);
+    return;
+  }
+  const st = STAGES[curIdx];
+  const d = DIRS[dirIdx];
+  const res = slide(st.grid, st.n, player.r, player.c, d.dr, d.dc);
+  if (res.r === player.r && res.c === player.c && res.path.length === 0) {
+    sfx(110, 80, 0.05, 'sawtooth', 0.04);
+    return;
+  }
+  history.push({ r: player.r, c: player.c });
+  hintPath = null;
+  sfx(340, 580, 0.08, 'sine', 0.05);
+
+  const waypoints = [{ r: player.r, c: player.c, warped: false }, ...res.path];
+  anim = { waypoints, seg: 0, t: 0, targetR: res.r, targetC: res.c, dir: dirIdx };
+  syncHUD();
+}
+
+function undoMove() {
+  initAudio();
+  if (anim) finishSlide();
+  if (!history.length) return;
+  const prev = history.pop();
+  player.r = prev.r; player.c = prev.c;
+  player.drawX = prev.c; player.drawY = prev.r;
+  cleared = false; hintPath = null;
+  stuck = (solveFrom(STAGES[curIdx], player.r, player.c) === null);
+  sfx(300, 200, 0.07, 'sine', 0.05);
+  syncHUD();
+}
+
+function showHint() {
+  initAudio();
+  if (anim) finishSlide();
+  if (cleared) return;
+  const sol = solveFrom(STAGES[curIdx], player.r, player.c);
+  if (!sol || sol.dir === -1) {
+    stuck = true;
+    sfx(180, 90, 0.16, 'sawtooth', 0.07);
+    syncHUD();
+    return;
+  }
+  hintPath = [{ r: player.r, c: player.c, warped: false }, ...sol.path];
+  sfx(660, 880, 0.12, 'triangle', 0.07);
+}
+
+function update(dt) {
+  if (anim) {
+    const speed = 26 * dt;
+    anim.t += speed;
+    while (anim && anim.t >= 1) {
+      anim.t -= 1;
+      anim.seg++;
+      if (anim.seg < anim.waypoints.length && anim.waypoints[anim.seg].warped) {
+        sfx(740, 1180, 0.1, 'sine', 0.08);
+        anim.seg++; // Instant teleport across portal pair
+      }
+      if (anim.seg >= anim.waypoints.length - 1) {
+        finishSlide();
+        break;
+      }
+    }
+    if (anim) {
+      const a = anim.waypoints[anim.seg];
+      const b = anim.waypoints[anim.seg + 1];
+      if (b.warped) {
+        player.drawX = b.c; player.drawY = b.r;
+      } else {
+        player.drawX = a.c + (b.c - a.c) * anim.t;
+        player.drawY = a.r + (b.r - a.r) * anim.t;
+      }
+      // Ice-dust trail behind the sliding penguin
+      particles.push({
+        x: player.drawX + 0.5 + (Math.random() - 0.5) * 0.25,
+        y: player.drawY + 0.5 + (Math.random() - 0.5) * 0.25,
+        vx: (Math.random() - 0.5) * 0.006, vy: -0.004,
+        life: 16, max: 16, size: 3, color: '#79c2e8'
+      });
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.life--;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+/* ---------- Drawing helpers (Antarctic theme) ---------- */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function ell(cx, cy, rx, ry, rot = 0) {
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+}
+function poly(x, y, s, pts) {
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const px = x + p[0] * s, py = y + p[1] * s;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.closePath();
+}
+
+function drawIceTile(x, y, s, r, c) {
+  ctx.fillStyle = ((r + c) % 2 === 0) ? '#d9f2fc' : '#cdeaf8';
+  ctx.fillRect(x, y, s, s);
+  // glossy highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.38)';
+  poly(x, y, s, [[0.06, 0.06], [0.55, 0.06], [0.06, 0.55]]);
+  ctx.fill();
+  // deterministic cracks
+  const h = ((r * 73856093) ^ (c * 19349663)) >>> 0;
+  if (h % 4 === 0) {
+    const flip = (h % 8 === 0);
+    ctx.strokeStyle = 'rgba(105,165,205,0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const fx = (v) => x + (flip ? 1 - v : v) * s;
+    ctx.moveTo(fx(0.55), y + s * 0.6);
+    ctx.lineTo(fx(0.70), y + s * 0.76);
+    ctx.lineTo(fx(0.63), y + s * 0.92);
+    ctx.moveTo(fx(0.70), y + s * 0.76);
+    ctx.lineTo(fx(0.88), y + s * 0.8);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(120,175,205,0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+}
+
+function drawRock(x, y, s) {
+  ctx.fillStyle = 'rgba(30,70,100,0.28)';
+  ell(x + s * 0.5, y + s * 0.86, s * 0.4, s * 0.09); ctx.fill();
+  ctx.fillStyle = '#5a6b81';
+  poly(x, y, s, [[0.12, 0.85], [0.08, 0.5], [0.28, 0.2], [0.62, 0.13], [0.9, 0.45], [0.88, 0.85]]);
+  ctx.fill();
+  ctx.fillStyle = '#3e4d62';
+  poly(x, y, s, [[0.62, 0.13], [0.9, 0.45], [0.88, 0.85], [0.55, 0.85], [0.5, 0.4]]);
+  ctx.fill();
+  // snow cap
+  ctx.fillStyle = '#ffffff';
+  poly(x, y, s, [[0.1, 0.46], [0.28, 0.2], [0.62, 0.13], [0.88, 0.42], [0.76, 0.42], [0.66, 0.52], [0.52, 0.4], [0.4, 0.54], [0.26, 0.43]]);
+  ctx.fill();
+}
+
+function drawSnowDrift(x, y, s) {
+  ctx.fillStyle = 'rgba(30,70,100,0.2)';
+  ell(x + s * 0.5, y + s * 0.84, s * 0.42, s * 0.09); ctx.fill();
+  const bumps = [[0.28, 0.62, 0.2], [0.52, 0.52, 0.26], [0.74, 0.64, 0.19], [0.46, 0.7, 0.2]];
+  ctx.fillStyle = '#c3dff0';
+  bumps.forEach(b => { ctx.beginPath(); ctx.arc(x + b[0] * s, y + (b[1] + 0.04) * s, b[2] * s, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = '#ffffff';
+  bumps.forEach(b => { ctx.beginPath(); ctx.arc(x + b[0] * s, y + b[1] * s, b[2] * s, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = '#9fd2ee';
+  [[0.38, 0.45], [0.64, 0.58], [0.5, 0.74]].forEach(p => {
+    ctx.beginPath(); ctx.arc(x + p[0] * s, y + p[1] * s, Math.max(1.2, s * 0.03), 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+function drawHole(x, y, s, col, now, phase) {
+  const cx = x + s / 2, cy = y + s / 2;
+  ctx.fillStyle = '#a9dbef';
+  ell(cx, cy, s * 0.42, s * 0.38); ctx.fill();
+  const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, s * 0.36);
+  g.addColorStop(0, '#04192f'); g.addColorStop(1, '#0f5086');
+  ctx.fillStyle = g;
+  ell(cx, cy, s * 0.33, s * 0.29); ctx.fill();
+  const t = (now * 0.0009 + phase) % 1;
+  ctx.globalAlpha = 1 - t;
+  ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+  ell(cx, cy, s * (0.08 + 0.22 * t), s * (0.07 + 0.19 * t)); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+  ell(cx, cy, s * 0.35, s * 0.31); ctx.stroke();
+}
+
+function drawIgloo(cx, cy, s, pulse) {
+  ctx.fillStyle = 'rgba(255,209,102,0.28)';
+  ctx.beginPath(); ctx.arc(cx, cy, s * 0.46 * pulse, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(30,70,100,0.3)';
+  ell(cx, cy + s * 0.31, s * 0.44, s * 0.08); ctx.fill();
+
+  const base = cy + s * 0.3, rad = s * 0.38;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, base, rad, Math.PI, 0); ctx.closePath();
+  ctx.fillStyle = '#f6fcff'; ctx.fill();
+  ctx.clip();
+  // shading on right side
+  ctx.fillStyle = 'rgba(140,190,225,0.35)';
+  ctx.fillRect(cx + rad * 0.35, base - rad, rad, rad);
+  // snow blocks
+  ctx.strokeStyle = '#8bbfdc'; ctx.lineWidth = 1;
+  for (let k = 1; k <= 3; k++) {
+    const yy = base - k * rad * 0.28;
+    ctx.beginPath(); ctx.moveTo(cx - rad, yy); ctx.lineTo(cx + rad, yy); ctx.stroke();
+    const off = (k % 2) * rad * 0.22;
+    for (let vx = -rad * 0.8 + off; vx < rad; vx += rad * 0.44) {
+      ctx.beginPath(); ctx.moveTo(cx + vx, yy); ctx.lineTo(cx + vx, yy + rad * 0.28); ctx.stroke();
+    }
+  }
+  ctx.restore();
+  ctx.strokeStyle = '#6aa6c8'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, base, rad, Math.PI, 0); ctx.stroke();
+
+  // entrance
+  const ew = s * 0.13, eh = s * 0.12;
+  ctx.fillStyle = '#2a4d69';
+  ctx.beginPath();
+  ctx.moveTo(cx - ew, base); ctx.lineTo(cx - ew, base - eh);
+  ctx.arc(cx, base - eh, ew, Math.PI, 0);
+  ctx.lineTo(cx + ew, base); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffcf70';
+  ctx.beginPath();
+  ctx.moveTo(cx - ew * 0.55, base); ctx.lineTo(cx - ew * 0.55, base - eh);
+  ctx.arc(cx, base - eh, ew * 0.55, Math.PI, 0);
+  ctx.lineTo(cx + ew * 0.55, base); ctx.closePath(); ctx.fill();
+}
+
+function drawPenguinIdle(cx, cy, s, now) {
+  cy += Math.sin(now * 0.005) * s * 0.015;
+  ctx.fillStyle = 'rgba(10,50,80,0.3)';
+  ell(cx, cy + s * 0.4, s * 0.27, s * 0.06); ctx.fill();
+  // feet
+  ctx.fillStyle = '#ff9f1c';
+  ell(cx - s * 0.11, cy + s * 0.37, s * 0.1, s * 0.045); ctx.fill();
+  ell(cx + s * 0.11, cy + s * 0.37, s * 0.1, s * 0.045); ctx.fill();
+  // flippers
+  ctx.fillStyle = '#141f2d';
+  ell(cx - s * 0.27, cy + s * 0.08, s * 0.07, s * 0.18, 0.35); ctx.fill();
+  ell(cx + s * 0.27, cy + s * 0.08, s * 0.07, s * 0.18, -0.35); ctx.fill();
+  // body
+  ctx.fillStyle = '#1b2a3b';
+  ell(cx, cy + s * 0.04, s * 0.25, s * 0.35); ctx.fill();
+  // belly
+  ctx.fillStyle = '#ffffff';
+  ell(cx, cy + s * 0.13, s * 0.16, s * 0.24); ctx.fill();
+  // cheeks
+  ctx.fillStyle = '#f3fbff';
+  ell(cx - s * 0.1, cy - s * 0.13, s * 0.075, s * 0.085); ctx.fill();
+  ell(cx + s * 0.1, cy - s * 0.13, s * 0.075, s * 0.085); ctx.fill();
+  // eyes
+  ctx.fillStyle = '#0a121c';
+  ctx.beginPath(); ctx.arc(cx - s * 0.09, cy - s * 0.15, s * 0.038, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + s * 0.09, cy - s * 0.15, s * 0.038, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(cx - s * 0.08, cy - s * 0.16, s * 0.013, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + s * 0.1, cy - s * 0.16, s * 0.013, 0, Math.PI * 2); ctx.fill();
+  // beak
+  ctx.fillStyle = '#ff9f1c';
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.05, cy - s * 0.09);
+  ctx.lineTo(cx + s * 0.05, cy - s * 0.09);
+  ctx.lineTo(cx, cy - s * 0.015);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawPenguinSlide(cx, cy, s, dirIdx) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(dirIdx * Math.PI / 2);
+  ctx.fillStyle = 'rgba(10,50,80,0.25)';
+  ell(s * 0.03, s * 0.08, s * 0.22, s * 0.36); ctx.fill();
+  // feet trailing
+  ctx.fillStyle = '#ff9f1c';
+  ell(-s * 0.09, s * 0.37, s * 0.07, s * 0.05); ctx.fill();
+  ell(s * 0.09, s * 0.37, s * 0.07, s * 0.05); ctx.fill();
+  // flippers swept back
+  ctx.fillStyle = '#141f2d';
+  ell(-s * 0.24, s * 0.06, s * 0.06, s * 0.17, -0.45); ctx.fill();
+  ell(s * 0.24, s * 0.06, s * 0.06, s * 0.17, 0.45); ctx.fill();
+  // body (back)
+  ctx.fillStyle = '#1b2a3b';
+  ell(0, s * 0.06, s * 0.2, s * 0.33); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ell(0, s * 0.05, s * 0.07, s * 0.2); ctx.fill();
+  // head
+  ctx.fillStyle = '#1b2a3b';
+  ell(0, -s * 0.26, s * 0.14, s * 0.13); ctx.fill();
+  ctx.fillStyle = '#f3fbff';
+  ell(-s * 0.075, -s * 0.27, s * 0.04, s * 0.055); ctx.fill();
+  ell(s * 0.075, -s * 0.27, s * 0.04, s * 0.055); ctx.fill();
+  ctx.fillStyle = '#0a121c';
+  ctx.beginPath(); ctx.arc(-s * 0.075, -s * 0.285, s * 0.022, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.075, -s * 0.285, s * 0.022, 0, Math.PI * 2); ctx.fill();
+  // beak forward
+  ctx.fillStyle = '#ff9f1c';
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.05, -s * 0.35);
+  ctx.lineTo(s * 0.05, -s * 0.35);
+  ctx.lineTo(0, -s * 0.5);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// Falling snow (cosmetic)
+const FLAKES = [];
+{
+  const fr = mulberry32(777);
+  for (let i = 0; i < 30; i++) FLAKES.push({ x: fr() * W, y0: fr() * W, v: 0.015 + fr() * 0.03, s: 0.8 + fr() * 1.6, ph: fr() * 6.28 });
+}
+
+function draw(now) {
+  // Antarctic ocean
+  const sea = ctx.createLinearGradient(0, 0, 0, W);
+  sea.addColorStop(0, '#0e3f6b'); sea.addColorStop(1, '#14679b');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, 0, W, W);
+  ctx.strokeStyle = 'rgba(160,220,245,0.13)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 7; i++) {
+    const y0 = 30 + i * 70;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 12) {
+      const y = y0 + Math.sin(x * 0.05 + now * 0.002 + i) * 3;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  const st = STAGES[curIdx], n = st.n;
+  const pad = 16;
+  const cell = Math.floor((W - pad * 2) / n);
+  const off = Math.floor((W - cell * n) / 2);
+
+  // Ice floe
+  ctx.fillStyle = 'rgba(0,20,45,0.38)';
+  rr(off - 6, off - 3, cell * n + 14, cell * n + 14, 14); ctx.fill();
+  ctx.fillStyle = '#eaf8ff';
+  rr(off - 8, off - 8, cell * n + 16, cell * n + 16, 14); ctx.fill();
+  ctx.strokeStyle = '#9fd3ec'; ctx.lineWidth = 2;
+  rr(off - 8, off - 8, cell * n + 16, cell * n + 16, 14); ctx.stroke();
+
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const x = off + c * cell, y = off + r * cell;
+      const t = st.grid[r * n + c];
+      drawIceTile(x, y, cell, r, c);
+      if (t === 1) drawRock(x, y, cell);
+      else if (t === 2) drawSnowDrift(x, y, cell);
+      else if (t >= 3) {
+        const isPairA = (t === 3 || t === 4);
+        drawHole(x, y, cell, isPairA ? '#00c2a8' : '#ff6fae', now, (t % 2) * 0.5);
+      }
+    }
+  }
+
+  // Goal: penguin's igloo (must STOP on it)
+  const gx = off + (st.gc + 0.5) * cell, gy = off + (st.gr + 0.5) * cell;
+  const gPulse = 1 + Math.sin(now * 0.005) * 0.08;
+  drawIgloo(gx, gy, cell, gPulse);
+
+  // Footprint hint
+  if (hintPath && hintPath.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = '#ff7a00';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([2, 9]);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(off + (hintPath[0].c + 0.5) * cell, off + (hintPath[0].r + 0.5) * cell);
+    for (let i = 1; i < hintPath.length; i++) {
+      const pt = hintPath[i];
+      const hx = off + (pt.c + 0.5) * cell, hy = off + (pt.r + 0.5) * cell;
+      if (pt.warped) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.stroke();
+    const last = hintPath[hintPath.length - 1];
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ff7a00';
+    ctx.beginPath();
+    ctx.arc(off + (last.c + 0.5) * cell, off + (last.r + 0.5) * cell, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Penguin
+  const px = off + (player.drawX + 0.5) * cell;
+  const py = off + (player.drawY + 0.5) * cell;
+  if (anim) drawPenguinSlide(px, py, cell, anim.dir);
+  else drawPenguinIdle(px, py, cell, now);
+
+  // Particles (ice dust / celebration)
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / (p.max || 20)));
+    ctx.fillStyle = p.color;
+    ctx.fillRect(off + p.x * cell - p.size / 2, off + p.y * cell - p.size / 2, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+
+  // Falling snow
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  for (const f of FLAKES) {
+    const fy = (f.y0 + now * f.v) % (W + 10) - 5;
+    const fx = f.x + Math.sin(now * 0.001 + f.ph) * 8;
+    ctx.beginPath(); ctx.arc(fx, fy, f.s, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Stage clear banner
+  if (cleared) {
+    ctx.fillStyle = 'rgba(6, 30, 58, 0.86)';
+    ctx.fillRect(0, W * 0.36, W, 136);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 26px "Malgun Gothic", "Segoe UI", sans-serif';
+    ctx.fillText(curIdx === 14 ? '모든 길을 지나 집에 도착했어요!' : `${curIdx + 1}단계 · 집에 도착!`, W / 2, W * 0.45);
+    ctx.fillStyle = '#d6f1ff';
+    ctx.font = 'bold 14px "Malgun Gothic", "Segoe UI", sans-serif';
+    const msg = curIdx === 14
+      ? `최종 기록: ${history.length}수 (최단 ${st.par}수) — 상단 번호로 원하는 판 재도전`
+      : `기록: ${history.length}수 (최단 ${st.par}수) — [Space / 클릭 / 방향키] 다음 판`;
+    ctx.fillText(msg, W / 2, W * 0.53);
+    ctx.textAlign = 'left';
+  }
+}
+
+// Keyboard & Swipe Inputs
+window.addEventListener('keydown', e => {
+  const k = e.code;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
+  if (k === 'ArrowUp' || k === 'KeyW') moveDir(0);
+  else if (k === 'ArrowRight' || k === 'KeyD') moveDir(1);
+  else if (k === 'ArrowDown' || k === 'KeyS') moveDir(2);
+  else if (k === 'ArrowLeft' || k === 'KeyA') moveDir(3);
+  else if (k === 'KeyZ') undoMove();
+  else if (k === 'KeyR') loadStage(curIdx);
+  else if (k === 'KeyH') showHint();
+  else if (k === 'Space' && cleared && curIdx < 14) loadStage(curIdx + 1);
+});
+
+let touchStart = null;
+cvs.addEventListener('pointerdown', e => {
+  if (cleared && curIdx < 14) { loadStage(curIdx + 1); return; }
+  touchStart = { x: e.clientX, y: e.clientY };
+});
+cvs.addEventListener('pointerup', e => {
+  if (!touchStart) return;
+  const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.hypot(dx, dy) < 22) return;
+  if (Math.abs(dx) > Math.abs(dy)) moveDir(dx > 0 ? 1 : 3);
+  else moveDir(dy > 0 ? 2 : 0);
+});
+
+document.getElementById('btnUndo').onclick = undoMove;
+document.getElementById('btnReset').onclick = () => loadStage(curIdx);
+document.getElementById('btnHint').onclick = showHint;
+document.getElementById('btnNext').onclick = () => loadStage((curIdx + 1) % 15);
+
+loadStage(0);
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  update(dt);
+  draw(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
