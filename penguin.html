@@ -9,8 +9,9 @@
   body {
     color: #eaf8ff;
     font-family: 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 100vh; padding: 12px; touch-action: none;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; min-height: 100dvh; padding: 12px;
+    overflow-x: hidden; overflow-y: auto;
     background:
       radial-gradient(ellipse 80% 38% at 18% 0%, rgba(70, 255, 190, 0.30), transparent 62%),
       radial-gradient(ellipse 70% 34% at 88% 4%, rgba(140, 120, 255, 0.26), transparent 62%),
@@ -22,7 +23,18 @@
       linear-gradient(180deg, #06162b 0%, #0b2d4f 55%, #124a74 100%);
     background-attachment: fixed;
   }
-  .wrap { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 10px; }
+  .wrap { width: 100%; max-width: 520px; margin: auto 0; display: flex; flex-direction: column; gap: 10px; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; }
+  .home-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: linear-gradient(180deg, #1b4f82 0%, #10355c 100%);
+    color: #f0faff; border: 1.5px solid #7fd6ff;
+    border-radius: 10px; padding: 7px 14px; font-size: 13px; font-weight: 800;
+    text-decoration: none; box-shadow: 0 4px 12px rgba(0, 15, 35, 0.35);
+    transition: filter 0.15s, transform 0.1s; cursor: pointer; touch-action: manipulation;
+  }
+  .home-btn:hover { filter: brightness(1.15); color: #fff; }
+  .home-btn:active { transform: translateY(1px); }
   .title { text-align: center; line-height: 1.25; }
   .title h1 { font-size: 21px; font-weight: 800; letter-spacing: 0.5px; text-shadow: 0 2px 10px rgba(80, 200, 255, 0.45); }
   .title p { font-size: 12px; color: #9cc8e6; margin-top: 3px; }
@@ -47,7 +59,8 @@
   canvas {
     width: 100%; aspect-ratio: 1 / 1; background: #0e3f6b;
     border: 2px solid rgba(190, 235, 255, 0.6); border-radius: 16px;
-    box-shadow: 0 10px 32px rgba(0, 10, 30, 0.55), 0 0 28px rgba(90, 200, 255, 0.18); display: block;
+    box-shadow: 0 10px 32px rgba(0, 10, 30, 0.55), 0 0 28px rgba(90, 200, 255, 0.18);
+    display: block; touch-action: none;
   }
   .controls { display: flex; gap: 8px; justify-content: space-between; }
   button.ctrl {
@@ -64,6 +77,10 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="top-bar">
+    <a href="./index.html" class="home-btn" aria-label="미니게임 런처로 복귀">🏠 런처로 복귀</a>
+  </div>
+
   <div class="title">
     <h1>🐧 펭귄, 집에 가는 길</h1>
     <p>남극 빙판을 미끄러져 이글루 앞에 딱 멈춰 서세요</p>

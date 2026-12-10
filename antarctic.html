@@ -9,17 +9,42 @@
   body {
     background: #08101e; color: #fff;
     font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    min-height: 100vh; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; min-height: 100dvh;
+    padding: 12px 0 16px; overflow-x: hidden; overflow-y: auto;
+  }
+  .stage-shell {
+    margin: auto 0;
+    display: flex; flex-direction: column; align-items: center;
+    width: min(96vw, 820px);
+  }
+  .top-bar {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; gap: 10px;
+  }
+  .home-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 15px; border-radius: 11px;
+    background: linear-gradient(180deg, #1e3a5f 0%, #0f2440 100%);
+    border: 1.5px solid #38bdf8;
+    color: #f0f9ff; font-size: 13.5px; font-weight: 800; text-decoration: none;
+    box-shadow: 0 4px 14px rgba(14, 165, 233, 0.28);
+    transition: filter 0.15s, transform 0.1s;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .home-btn:hover { filter: brightness(1.15); color: #fff; }
+  .home-btn:active { transform: translateY(1px); }
+  .top-title {
+    font-size: 13px; font-weight: 700; color: #94a3b8; letter-spacing: 0.04em;
   }
   #wrap {
-    position: relative; width: min(96vw, 820px);
+    position: relative; width: 100%;
     border-radius: 18px; overflow: hidden;
     box-shadow: 0 20px 60px rgba(0, 180, 255, 0.22), 0 0 0 1px rgba(255,255,255,0.12);
   }
-  canvas { display: block; width: 100%; height: auto; background: #0c192c; }
+  canvas { display: block; width: 100%; height: auto; background: #0c192c; touch-action: none; }
   .controls {
-    display: none; gap: 10px; width: min(96vw, 820px);
+    display: none; gap: 10px; width: 100%;
     margin-top: 12px; justify-content: space-between;
   }
   @media (hover: none) and (pointer: coarse) { .controls { display: flex; } }
@@ -27,24 +52,30 @@
   .tbtn {
     background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
     color: #fff; font-size: 18px; font-weight: 700; border-radius: 12px;
-    padding: 16px 24px; active: scale(0.95); touch-action: manipulation;
+    padding: 16px 24px; touch-action: manipulation;
   }
   .tbtn:active { background: rgba(56, 189, 248, 0.35); }
 </style>
 </head>
 <body>
 
-<div id="wrap">
-  <canvas id="game" width="800" height="500"></canvas>
-</div>
-<div class="controls">
-  <div class="btn-group">
-    <button class="tbtn" data-key="ArrowLeft">◀</button>
-    <button class="tbtn" data-key="ArrowRight">▶</button>
+<div class="stage-shell">
+  <div class="top-bar">
+    <a href="./index.html" class="home-btn" aria-label="미니게임 런처로 복귀">🏠 런처로 복귀</a>
+    <span class="top-title">🐧 남극탐험 · ANTARCTIC ADVENTURE</span>
   </div>
-  <div class="btn-group">
-    <button class="tbtn" data-key="ArrowUp">가속</button>
-    <button class="tbtn" data-key="Space">점프</button>
+  <div id="wrap">
+    <canvas id="game" width="800" height="500"></canvas>
+  </div>
+  <div class="controls">
+    <div class="btn-group">
+      <button class="tbtn" data-key="ArrowLeft">◀</button>
+      <button class="tbtn" data-key="ArrowRight">▶</button>
+    </div>
+    <div class="btn-group">
+      <button class="tbtn" data-key="ArrowUp">가속</button>
+      <button class="tbtn" data-key="Space">점프</button>
+    </div>
   </div>
 </div>
 
