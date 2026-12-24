@@ -1290,7 +1290,7 @@
     return areAdjacentSectorsOpen(sx1, sy1, sx2, sy2);
   }
 
-  function unlockSnakeNextWall(sec) {
+    function unlockSnakeNextWall(sec) {
     const nt = sec.nextTarget;
     if (!nt) return;
 
@@ -1301,6 +1301,14 @@
     } else if (nt.dir === 'DOWN') {
       openDownWall[sec.sy * WORLD_SECS_X + sec.sx] = 1;
     }
+
+    if (sec.stageNum >= 11 && (nt.dir === 'LEFT' || nt.dir === 'RIGHT') && nt.nsy > 0) {
+      const upperSec = sectors[(nt.nsy - 1) * WORLD_SECS_X + nt.nsx];
+      if (!sec.isEmptyStage || (upperSec && upperSec.isEmptyStage)) {
+        openDownWall[(nt.nsy - 1) * WORLD_SECS_X + nt.nsx] = 1;
+      }
+    }
+
     lastBfsCol = -1; // Force tunnel flow-field refresh across newly opened border
   }
 
@@ -2315,6 +2323,7 @@
     updateHUD();
   }
 
+  // mrdo.js - completeSectorClear 함수 전체 교체
   function completeSectorClear(sec, px, py) {
     if (!sec || sec.cleared) return;
     sec.cleared = true;
@@ -2349,12 +2358,16 @@
     }
 
     if (sec.nextTarget) {
-      const dirKo = sec.nextTarget.dir === 'RIGHT'
+      const nt = sec.nextTarget;
+      const dirKo = nt.dir === 'RIGHT'
         ? '오른쪽 ▶'
-        : sec.nextTarget.dir === 'LEFT'
+        : nt.dir === 'LEFT'
           ? '왼쪽 ◀'
           : '아래쪽 ▼';
-      showToast('✅ ST.' + sec.stageNum + ' 완료! ' + dirKo + ' 스테이지 벽 개방! (+1,000점)', '#22c55e');
+      const alsoTop = (sec.stageNum >= 11 && (nt.dir === 'LEFT' || nt.dir === 'RIGHT') && nt.nsy > 0)
+        ? ' + 윗벽 ▲'
+        : '';
+      showToast('✅ ST.' + sec.stageNum + ' 완료! ' + dirKo + alsoTop + ' 스테이지 벽 개방! (+1,000점)', '#22c55e');
     }
   }
 
