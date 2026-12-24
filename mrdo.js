@@ -91,14 +91,14 @@
       icon: '🛡️',
       name: '비상 보호막',
       short: '보호막',
-      desc: '<strong>섹터(칸)당 1회</strong> 적 충돌·파이가 불꽃·봄버맨 폭탄 폭발을 방어하고 1.2초 무적 부여 (다른 칸 이동 시 재충전)'
+      desc: '<strong>섹터(칸)당 1회</strong> 적 충돌 및 적·폭발 공격을 방어하고 1.2초 무적 부여 (다른 칸 이동 시 재충전)'
     },
     FAST_CHARGE: {
       code: 'FAST_CHARGE',
       icon: '⚡',
       name: '고속충전',
       short: '충전 ×2',
-      desc: '파워볼 <strong>재충전 속도 2배</strong> + 후반 디그더그 모드 <strong>작살 발사·에어펌프 주입 속도 2배</strong> 가속'
+      desc: '파워볼 <strong>재충전 속도 2배</strong> + 후반 해금 무기 <strong>발사·연사 속도 2배</strong> 가속'
     },
     STRONGMAN: {
       code: 'STRONGMAN',
@@ -1304,6 +1304,41 @@
     lastBfsCol = -1; // Force tunnel flow-field refresh across newly opened border
   }
 
+  function isSectorRevealed(sec) {
+    if (!sec) return false;
+    if (sec.activated || sec.cleared) return true;
+    const curSx = Math.min(WORLD_SECS_X - 1, Math.max(0, Math.floor(player.x / (SEC_COLS * TILE))));
+    const curSy = Math.min(WORLD_SECS_Y - 1, Math.max(0, Math.floor(player.y / (SEC_ROWS * TILE))));
+    if (sec.sx === curSx && sec.sy === curSy) return true;
+    if (sec.isEmptyStage) return false;
+
+    const sx = sec.sx;
+    const sy = sec.sy;
+    if (sx > 0 && openRightWall[sy * WORLD_SECS_X + (sx - 1)] === 1 && sectors[sy * WORLD_SECS_X + (sx - 1)].cleared) return true;
+    if (sx < WORLD_SECS_X - 1 && openRightWall[sy * WORLD_SECS_X + sx] === 1 && sectors[sy * WORLD_SECS_X + (sx + 1)].cleared) return true;
+    if (sy > 0 && openDownWall[(sy - 1) * WORLD_SECS_X + sx] === 1 && sectors[(sy - 1) * WORLD_SECS_X + sx].cleared) return true;
+    if (sy < WORLD_SECS_Y - 1 && openDownWall[sy * WORLD_SECS_X + sx] === 1 && sectors[(sy + 1) * WORLD_SECS_X + sx].cleared) return true;
+    return false;
+  }
+
+  function drawUnrevealedSectorFog(ox, oy, sX0, sX1, sY0, sY1) {
+    ctx.save();
+    ctx.fillStyle = '#03050a';
+    for (let sy = sY0; sy <= sY1; sy++) {
+      for (let sx = sX0; sx <= sX1; sx++) {
+        const sec = sectors[sy * WORLD_SECS_X + sx];
+        if (isSectorRevealed(sec)) continue;
+        ctx.fillRect(
+          sx * SEC_COLS * TILE - ox,
+          sy * SEC_ROWS * TILE - oy,
+          SEC_COLS * TILE,
+          SEC_ROWS * TILE
+        );
+      }
+    }
+    ctx.restore();
+  }
+
   /* =====================================================================
      6. PERSISTENCE & WORLD GENERATION (10x10 SECTORS, TOP 20% 8 APPLES)
      ===================================================================== */
@@ -1914,6 +1949,31 @@
     }
     domConquest.textContent = '🗺️ 정복 ' + pct + '% (' + clearedSectorCount + '/' + PLAYABLE_SECTORS + '칸)';
     domMiniPct.textContent = clearedSectorCount + '/' + PLAYABLE_SECTORS;
+    syncRoadmapSpoilers();
+  }
+
+  function syncRoadmapSpoilers() {
+    const rev2 = digDugMode || boulderMode || bomberMode;
+    const rev3 = boulderMode || bomberMode;
+    const rev4 = bomberMode;
+    const s2 = document.getElementById('relayStep2');
+    const s3 = document.getElementById('relayStep3');
+    const s4 = document.getElementById('relayStep4');
+    if (s2) {
+      document.getElementById('relaySt2').textContent = rev2 ? 'ST.21~40' : 'SECRET I';
+      document.getElementById('relayName2').textContent = rev2 ? '🥽 디그더그' : '🔒 ???';
+      s2.classList.toggle('is-new', digDugMode);
+    }
+    if (s3) {
+      document.getElementById('relaySt3').textContent = rev3 ? 'ST.41~50' : 'SECRET II';
+      document.getElementById('relayName3').textContent = rev3 ? '💎 볼더 대시' : '🔒 ???';
+      s3.classList.toggle('is-new', boulderMode);
+    }
+    if (s4) {
+      document.getElementById('relaySt4').textContent = rev4 ? 'ST.51~60' : 'SECRET III';
+      document.getElementById('relayName4').textContent = rev4 ? '💣 봄버맨' : '🔒 ???';
+      s4.classList.toggle('is-new', bomberMode);
+    }
   }
 
   /* =====================================================================
@@ -4037,6 +4097,8 @@
       const yBot = (sy + 1) * SEC_ROWS * TILE - oy;
 
       for (let sx = Math.max(0, sX0 - 1); sx <= Math.min(WORLD_SECS_X - 2, sX1); sx++) {
+        if (!isSectorRevealed(sectors[sy * WORLD_SECS_X + sx]) &&
+            !isSectorRevealed(sectors[sy * WORLD_SECS_X + sx + 1])) continue;
         const xLine = (sx + 1) * SEC_COLS * TILE - ox;
         if (xLine < -24 || xLine > VIEW_W + 24) continue;
 
@@ -4097,6 +4159,8 @@
       if (yLine < -24 || yLine > VIEW_H + 24) continue;
 
       for (let sx = sX0; sx <= sX1; sx++) {
+        if (!isSectorRevealed(sectors[sy * WORLD_SECS_X + sx]) &&
+            !isSectorRevealed(sectors[(sy + 1) * WORLD_SECS_X + sx])) continue;
         const xLeft = sx * SEC_COLS * TILE - ox;
         const xRight = (sx + 1) * SEC_COLS * TILE - ox;
         const isOpen = openDownWall[sy * WORLD_SECS_X + sx] === 1;
@@ -4156,6 +4220,7 @@
     for (let sy = sY0; sy <= sY1; sy++) {
       for (let sx = sX0; sx <= sX1; sx++) {
         const sec = sectors[sy * WORLD_SECS_X + sx];
+        if (!isSectorRevealed(sec)) continue;
         const lx = sx * SEC_COLS * TILE - ox + 6;
         const ly = sy * SEC_ROWS * TILE - oy + 5;
         if (lx < -50 || lx > VIEW_W || ly < -20 || ly > VIEW_H) continue;
@@ -4341,6 +4406,7 @@
 
         const sx = Math.floor(c / SEC_COLS);
         const secTile = sectors[sy * WORLD_SECS_X + sx];
+        if (!isSectorRevealed(secTile)) continue;
         const drawX = c * TILE - ox;
         const dirtSpr = secTile.isBoulderStage
           ? SPRITES.boulderDirtTile
@@ -4366,7 +4432,7 @@
     for (let sy = sY0; sy <= sY1; sy++) {
       for (let sx = sX0; sx <= sX1; sx++) {
         const sec = sectors[sy * WORLD_SECS_X + sx];
-        if (sec.maxEnemies <= 0) continue;
+        if (sec.maxEnemies <= 0 || !isSectorRevealed(sec)) continue;
         const nx = sec.spawnerCol * TILE + TILE / 2 - ox;
         const ny = sec.spawnerRow * TILE + TILE / 2 - oy;
 
@@ -4400,6 +4466,7 @@
     // 3) Draw Bonus Cakes
     for (let i = 0; i < cakes.length; i++) {
       const ck = cakes[i];
+      if (ck.sectorIdx >= 0 && !isSectorRevealed(sectors[ck.sectorIdx])) continue;
       const dx = ck.x - ox;
       const dy = ck.y - oy;
       if (dx < -TILE || dx > VIEW_W + TILE || dy < -TILE || dy > VIEW_H + TILE) continue;
@@ -4410,6 +4477,9 @@
     // 4) Draw Apples
     for (let i = 0; i < apples.length; i++) {
       const a = apples[i];
+      const aSx = Math.min(WORLD_SECS_X - 1, Math.max(0, Math.floor(a.col / SEC_COLS)));
+      const aSy = Math.min(WORLD_SECS_Y - 1, Math.max(0, Math.floor(a.row / SEC_ROWS)));
+      if (!isSectorRevealed(sectors[aSy * WORLD_SECS_X + aSx])) continue;
       const dx = a.x - ox;
       const dy = a.y - oy;
       if (dx < -TILE || dx > VIEW_W + TILE || dy < -TILE || dy > VIEW_H + TILE) continue;
@@ -4430,13 +4500,15 @@
       }
     }
 
-    // 5) Draw Distinct Locked / Unlocked Sector Boundaries & Target Badges
+    // 5) Draw Fog over Unrevealed Sectors, then Locked / Unlocked Sector Boundaries & Target Badges
+    drawUnrevealedSectorFog(ox, oy, sX0, sX1, sY0, sY1);
     renderSectorBorders(ox, oy, sX0, sX1, sY0, sY1);
 
     // 6) Draw Enemies & Crowned Mini-Bosses
     const frame = Math.floor(animClock * 7) % 2;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
+      if (e.sectorIdx >= 0 && !isSectorRevealed(sectors[e.sectorIdx])) continue;
       const dx = e.x - ox;
       const dy = e.y - oy;
       if (dx < -TILE || dx > VIEW_W + TILE || dy < -TILE || dy > VIEW_H + TILE) continue;
@@ -4638,6 +4710,12 @@
         const mx = sx * cell;
         const my = sy * cell;
 
+        if (!isSectorRevealed(sec)) {
+          miniCtx.fillStyle = '#0f172a';
+          miniCtx.fillRect(mx + 1, my + 1, cell - 2, cell - 2);
+          continue;
+        }
+
         if (sec.isEmptyStage) {
           miniCtx.fillStyle = '#0b0f19';
         } else if (sec.cleared) {
@@ -4664,14 +4742,19 @@
       }
     }
 
-    // Draw bright green open bridges between unlocked sectors on minimap
+    // Draw bright green open bridges only between revealed sectors on minimap
     miniCtx.fillStyle = '#4ade80';
     for (let sy = 0; sy < WORLD_SECS_Y; sy++) {
       for (let sx = 0; sx < WORLD_SECS_X; sx++) {
-        if (sx < WORLD_SECS_X - 1 && openRightWall[sy * WORLD_SECS_X + sx] === 1) {
+        if (!isSectorRevealed(sectors[sy * WORLD_SECS_X + sx])) continue;
+        if (sx < WORLD_SECS_X - 1 &&
+            openRightWall[sy * WORLD_SECS_X + sx] === 1 &&
+            isSectorRevealed(sectors[sy * WORLD_SECS_X + sx + 1])) {
           miniCtx.fillRect((sx + 1) * cell - 1, sy * cell + 3, 2, 2);
         }
-        if (sy < WORLD_SECS_Y - 1 && openDownWall[sy * WORLD_SECS_X + sx] === 1) {
+        if (sy < WORLD_SECS_Y - 1 &&
+            openDownWall[sy * WORLD_SECS_X + sx] === 1 &&
+            isSectorRevealed(sectors[(sy + 1) * WORLD_SECS_X + sx])) {
           miniCtx.fillRect(sx * cell + 3, (sy + 1) * cell - 1, 2, 2);
         }
       }
@@ -4680,6 +4763,7 @@
     // Enemy dots (Bosses shown in bright gold)
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
+      if (e.sectorIdx >= 0 && !isSectorRevealed(sectors[e.sectorIdx])) continue;
       const ex = Math.floor((e.x / WORLD_W) * 80);
       const ey = Math.floor((e.y / WORLD_H) * 80);
       if (e.type === 'BOSS') {

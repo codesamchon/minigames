@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2048 (5×5) - 스마트 스폰 &amp; 상쾌한 사운드 에디션</title>
+    <!-- 외부 CDN 없이 오프라인에서 즉시 동작하는 자체 스타일시트 -->
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, system-ui, sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #f0fdfa 100%);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            color: #0f172a;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .board-container {
+            position: relative;
+            width: 100%;
+            max-width: 440px;
+            aspect-ratio: 1 / 1;
+            background: #cbd5e1;
+            border-radius: 18px;
+            padding: 10px;
+            box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.15), inset 0 2px 6px rgba(15, 23, 42, 0.08);
+            touch-action: none;
+        }
+
+        .grid-bg {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            gap: 8px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .grid-cell {
+            background: rgba(241, 245, 249, 0.72);
+            border-radius: 10px;
+            box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.04);
+        }
+
+        .tile-layer {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            bottom: 10px;
+            pointer-events: none;
+        }
+
+        .tile {
+            position: absolute;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, color 150ms ease;
+            will-change: transform;
+        }
+
+        .tile-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12), inset 0 2px 0 rgba(255, 255, 255, 0.55);
+            letter-spacing: -0.02em;
+        }
+
+        /* 타일 애니메이션 */
+        @keyframes tilePop {
+            0% { transform: scale(0.1); opacity: 0; }
+            65% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes tileMerge {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.18); }
+            100% { transform: scale(1); }
+        }
+
+        .tile-new .tile-inner {
+            animation: tilePop 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .tile-merged .tile-inner {
+            animation: tileMerge 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            z-index: 10;
+        }
+
+        /* 숫자별 컬러 팔레트 */
+        .tile-2 .tile-inner { background: #f8fafc; color: #334155; }
+        .tile-4 .tile-inner { background: #e0f2fe; color: #0369a1; }
+        .tile-8 .tile-inner { background: #7dd3fc; color: #0c4a6e; }
+        .tile-16 .tile-inner { background: #38bdf8; color: #ffffff; }
+        .tile-32 .tile-inner { background: #0ea5e9; color: #ffffff; }
+        .tile-64 .tile-inner { background: #0284c7; color: #ffffff; }
+        .tile-128 .tile-inner { background: linear-gradient(135deg, #2dd4bf, #0d9488); color: #ffffff; box-shadow: 0 0 14px rgba(45, 212, 191, 0.45); }
+        .tile-256 .tile-inner { background: linear-gradient(135deg, #34d399, #059669); color: #ffffff; box-shadow: 0 0 16px rgba(52, 211, 153, 0.5); }
+        .tile-512 .tile-inner { background: linear-gradient(135deg, #a78bfa, #7c3aed); color: #ffffff; box-shadow: 0 0 18px rgba(167, 139, 250, 0.55); }
+        .tile-1024 .tile-inner { background: linear-gradient(135deg, #f472b6, #db2777); color: #ffffff; box-shadow: 0 0 20px rgba(244, 114, 182, 0.6); }
+        .tile-2048 .tile-inner { background: linear-gradient(135deg, #fbbf24, #d97706); color: #ffffff; box-shadow: 0 0 24px rgba(251, 191, 36, 0.75); }
+        .tile-super .tile-inner { background: linear-gradient(135deg, #1e293b, #0f172a); color: #38bdf8; box-shadow: 0 0 24px rgba(56, 189, 248, 0.6); }
+
+        /* 오버레이 */
+        .board-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            z-index: 30;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 250ms ease;
+        }
+
+        .board-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* 버튼 스타일 */
+        .btn-action {
+            transition: transform 100ms ease, box-shadow 150ms ease, background-color 150ms ease;
+        }
+
+        .btn-action:active {
+            transform: scale(0.95);
+        }
+
+        .sound-chip {
+            transition: transform 100ms ease, filter 150ms ease;
+        }
+
+        .sound-chip:hover {
+            filter: brightness(1.06);
+        }
+
+        .sound-chip:active {
+            transform: scale(0.92);
+        }
+
+        /* Tailwind 대체 오프라인 유틸리티 & 기본 리셋 */
+        h1, p { margin: 0; }
+        button {
+            font-family: inherit;
+            border: none;
+            background: none;
+            cursor: pointer;
+            margin: 0;
+            line-height: 1.25;
+        }
+        a { text-decoration: none; color: inherit; }
+
+        .w-full { width: 100%; }
+        .max-w-\[440px\] { max-width: 440px; }
+        .min-w-\[68px\] { min-width: 68px; }
+        .h-2\.5 { height: 0.625rem; }
+        .h-full { height: 100%; }
+
+        .flex { display: flex; }
+        .hidden { display: none !important; }
+        .flex-col { flex-direction: column; }
+        .flex-wrap { flex-wrap: wrap; }
+        .flex-1 { flex: 1 1 0%; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .justify-center { justify-content: center; }
+
+        .gap-1 { gap: 0.25rem; }
+        .gap-1\.5 { gap: 0.375rem; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-3 { gap: 0.75rem; }
+
+        .p-2\.5 { padding: 0.625rem; }
+        .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+        .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+        .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+        .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+        .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+        .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+        .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+
+        .mt-1 { margin-top: 0.25rem; }
+        .mt-2 { margin-top: 0.5rem; }
+        .mb-1\.5 { margin-bottom: 0.375rem; }
+        .mb-2 { margin-bottom: 0.5rem; }
+
+        .text-\[10px\] { font-size: 10px; line-height: 1.3; }
+        .text-\[11px\] { font-size: 11px; line-height: 1.35; }
+        .text-xs { font-size: 0.75rem; line-height: 1rem; }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+        .text-base { font-size: 1rem; line-height: 1.5rem; }
+        .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+        .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+
+        .font-medium { font-weight: 500; }
+        .font-semibold { font-weight: 600; }
+        .font-bold { font-weight: 700; }
+        .font-extrabold { font-weight: 800; }
+        .font-black { font-weight: 900; }
+
+        .leading-none { line-height: 1; }
+        .leading-tight { line-height: 1.25; }
+        .leading-relaxed { line-height: 1.625; }
+        .tracking-tight { letter-spacing: -0.025em; }
+        .tracking-wider { letter-spacing: 0.05em; }
+        .uppercase { text-transform: uppercase; }
+        .text-center { text-align: center; }
+
+        .rounded-lg { border-radius: 0.5rem; }
+        .rounded-xl { border-radius: 0.75rem; }
+        .rounded-2xl { border-radius: 1rem; }
+        .rounded-full { border-radius: 9999px; }
+        .overflow-hidden { overflow: hidden; }
+
+        .border { border-width: 1px; border-style: solid; }
+        .border-slate-200 { border-color: #e2e8f0; }
+        .border-slate-200\/70 { border-color: rgba(226, 232, 240, 0.7); }
+        .border-slate-200\/80 { border-color: rgba(226, 232, 240, 0.8); }
+        .border-sky-200 { border-color: #bae6fd; }
+        .border-sky-300 { border-color: #7dd3fc; }
+        .border-sky-500 { border-color: #0ea5e9; }
+        .border-teal-500 { border-color: #14b8a6; }
+
+        .bg-white { background-color: #ffffff; }
+        .bg-white\/85 { background-color: rgba(255, 255, 255, 0.85); }
+        .bg-white\/90 { background-color: rgba(255, 255, 255, 0.9); }
+        .bg-slate-100 { background-color: #f1f5f9; }
+        .bg-slate-200 { background-color: #e2e8f0; }
+        .bg-slate-400 { background-color: #94a3b8; }
+        .bg-slate-500 { background-color: #64748b; }
+        .bg-slate-800 { background-color: #1e293b; }
+        .bg-sky-50 { background-color: #f0f9ff; }
+        .bg-sky-100 { background-color: #e0f2fe; }
+        .bg-sky-200 { background-color: #bae6fd; }
+        .bg-sky-300 { background-color: #7dd3fc; }
+        .bg-sky-400 { background-color: #38bdf8; }
+        .bg-sky-500 { background-color: #0ea5e9; }
+        .bg-sky-600 { background-color: #0284c7; }
+        .bg-teal-500 { background-color: #14b8a6; }
+        .bg-emerald-500 { background-color: #10b981; }
+        .bg-violet-500 { background-color: #8b5cf6; }
+        .bg-pink-500 { background-color: #ec4899; }
+        .bg-amber-500 { background-color: #f59e0b; }
+
+        .bg-gradient-to-r.from-sky-500.via-cyan-500.to-teal-500 {
+            background-image: linear-gradient(to right, #0ea5e9, #06b6d4, #14b8a6);
+        }
+        .bg-gradient-to-r.from-sky-500.to-teal-500 {
+            background-image: linear-gradient(to right, #0ea5e9, #14b8a6);
+        }
+        .bg-gradient-to-r.from-amber-500.to-orange-500 {
+            background-image: linear-gradient(to right, #f59e0b, #f97316);
+        }
+        .bg-clip-text {
+            -webkit-background-clip: text;
+            background-clip: text;
+        }
+        .text-transparent { color: transparent; }
+
+        .text-white { color: #ffffff; }
+        .text-slate-400 { color: #94a3b8; }
+        .text-slate-500 { color: #64748b; }
+        .text-slate-600 { color: #475569; }
+        .text-slate-700 { color: #334155; }
+        .text-slate-800 { color: #1e293b; }
+        .text-sky-400 { color: #38bdf8; }
+        .text-sky-600 { color: #0284c7; }
+        .text-sky-700 { color: #0369a1; }
+        .text-sky-800 { color: #075985; }
+        .text-sky-900 { color: #0c4a6e; }
+        .text-amber-500 { color: #f59e0b; }
+        .text-amber-600 { color: #d97706; }
+
+        .opacity-80 { opacity: 0.8; }
+        .shadow-sm { box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.06); }
+        .shadow-md { box-shadow: 0 4px 8px -2px rgba(15, 23, 42, 0.12), 0 2px 4px -2px rgba(15, 23, 42, 0.08); }
+        .backdrop-blur-sm {
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        .transition-all { transition: all 300ms ease; }
+        .duration-300 { transition-duration: 300ms; }
+
+        .disabled\:opacity-40:disabled { opacity: 0.4; }
+        .disabled\:cursor-not-allowed:disabled { cursor: not-allowed; }
+
+        @media (min-width: 640px) {
+            .sm\:text-xs { font-size: 0.75rem; line-height: 1rem; }
+            .sm\:text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+            .sm\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+            .sm\:text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+            .sm\:text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
+        }
+
+        /* 상단 런처 복귀 바 */
+        .launcher-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .back-launcher-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 800;
+            box-shadow: 0 2px 5px rgba(15, 23, 42, 0.06);
+            transition: transform 100ms ease, background-color 150ms ease, border-color 150ms ease;
+        }
+        .back-launcher-btn:hover {
+            background: #ffffff;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+        .back-launcher-btn:active {
+            transform: scale(0.96);
+        }
+        .offline-badge {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            color: #0369a1;
+            background: rgba(224, 242, 254, 0.85);
+            border: 1px solid #bae6fd;
+            padding: 3px 9px;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body>
+    <div class="w-full max-w-[440px] flex flex-col gap-3">
+        <!-- 상단 런처 복귀 네비게이션 -->
+        <nav class="launcher-nav" aria-label="런처 네비게이션">
+            <a href="./index.html" class="back-launcher-btn" title="미니게임 아케이드 런처로 돌아가기">
+                <span>← 런처로</span>
+            </a>
+            <span class="offline-badge">OFFLINE READY</span>
+        </nav>
+        <!-- 상단 헤더 & 점수 -->
+        <header class="flex items-center justify-between gap-2">
+            <div>
+                <h1 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-sky-500 via-cyan-500 to-teal-500 bg-clip-text text-transparent leading-none">
+                    2048 <span class="text-lg sm:text-xl font-extrabold text-sky-400">5×5</span>
+                </h1>
+                <p class="text-[11px] sm:text-xs text-slate-500 font-bold mt-1">
+                    스마트 스폰 (최대 32 생성) &amp; 상쾌한 사운드
+                </p>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <div class="bg-white/90 rounded-xl px-3 py-1.5 shadow-sm border border-slate-200/80 text-center min-w-[68px]">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">점수</div>
+                    <div id="score-display" class="text-base sm:text-lg font-black text-slate-800 leading-tight">0</div>
+                </div>
+                <div class="bg-white/90 rounded-xl px-3 py-1.5 shadow-sm border border-slate-200/80 text-center min-w-[68px]">
+                    <div class="text-[10px] font-bold text-amber-500 uppercase tracking-wider">최고</div>
+                    <div id="best-display" class="text-base sm:text-lg font-black text-amber-600 leading-tight">0</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 컨트롤 버튼 바 -->
+        <div class="flex items-center justify-between gap-2">
+            <button id="mode-toggle-btn" class="btn-action flex-1 bg-gradient-to-r from-sky-500 to-teal-500 text-white text-xs sm:text-sm font-extrabold py-2 px-3 rounded-xl shadow-md flex items-center justify-center gap-1.5">
+                <span id="mode-icon">✨</span>
+                <span id="mode-label">스마트 스폰 ON</span>
+            </button>
+
+            <button id="sound-toggle-btn" class="btn-action bg-white text-slate-700 border border-slate-200 text-xs sm:text-sm font-bold py-2 px-3 rounded-xl shadow-sm flex items-center justify-center gap-1" title="소리 켜기/끄기">
+                <span id="sound-icon">🔊</span>
+            </button>
+
+            <button id="undo-btn" class="btn-action bg-white text-slate-700 border border-slate-200 text-xs sm:text-sm font-bold py-2 px-3 rounded-xl shadow-sm disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                ↩ 취소
+            </button>
+
+            <button id="new-game-btn" class="btn-action bg-slate-800 text-white text-xs sm:text-sm font-bold py-2 px-3.5 rounded-xl shadow-md">
+                새 게임
+            </button>
+        </div>
+
+        <!-- 실시간 스폰 확률 분포 바 -->
+        <section class="bg-white/85 backdrop-blur-sm rounded-2xl p-2.5 shadow-sm border border-slate-200/70">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-extrabold text-slate-600">다음 타일 등장 확률 (최대 32)</span>
+                <span id="prob-hint" class="text-[10px] font-bold text-sky-600">초반 세팅 (2 &amp; 4 위주)</span>
+            </div>
+            <!-- 확률 컬러 바 -->
+            <div id="prob-bar" class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden flex mb-2"></div>
+            <!-- 확률 숫자 칩 -->
+            <div id="prob-chips" class="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold"></div>
+        </section>
+
+        <!-- 게임 보드 (5x5) -->
+        <main class="board-container" id="board-container">
+            <div class="grid-bg" id="grid-bg">
+                <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+                <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+                <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+                <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+                <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+            </div>
+
+            <div class="tile-layer" id="tile-layer"></div>
+
+            <!-- 게임 오버 / 승리 오버레이 -->
+            <div class="board-overlay" id="board-overlay">
+                <div id="overlay-title" class="text-3xl font-black text-slate-800">게임 오버!</div>
+                <div id="overlay-subtitle" class="text-sm font-bold text-slate-500">더 이상 움직일 수 있는 칸이 없습니다.</div>
+                <div class="flex items-center gap-2 mt-2">
+                    <button id="continue-btn" class="hidden btn-action bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold py-2.5 px-5 rounded-xl shadow-md">
+                        계속 플레이
+                    </button>
+                    <button id="retry-btn" class="btn-action bg-slate-800 text-white font-bold py-2.5 px-5 rounded-xl shadow-md">
+                        다시 시작
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- 사운드 테스트 바 -->
+        <section class="bg-white/85 backdrop-blur-sm rounded-2xl p-2.5 shadow-sm border border-slate-200/70">
+            <div class="text-[11px] font-extrabold text-slate-600 mb-1.5 flex items-center justify-between">
+                <span>🎵 숫자별 효과음 미리듣기</span>
+                <span class="text-[10px] font-semibold text-slate-400">클릭해서 들어보세요</span>
+            </div>
+            <div id="sound-test-bar" class="flex flex-wrap gap-1.5 justify-center"></div>
+        </section>
+
+        <!-- 조작 안내 -->
+        <footer class="text-center text-[11px] text-slate-500 font-medium leading-relaxed">
+            <span class="font-bold text-slate-700">조작:</span> 방향키(↑ ↓ ← →), WASD, 마우스 드래그 또는 화면 스와이프
+        </footer>
+    </div>
+
+    <script>
+        /**
+         * Web Audio API 기반 상쾌한 신시사이저 효과음 엔진
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            ensureContext() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playNote(freq, startTime, duration, type = 'sine', volume = 0.14) {
+                if (!this.ctx || this.muted) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, startTime);
+
+                    gain.gain.setValueAtTime(0.001, startTime);
+                    gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(startTime);
+                    osc.stop(startTime + duration + 0.02);
+                } catch (e) {
+                    // 오디오 컨텍스트 예외 무시
+                }
+            }
+
+            playMerge(value) {
+                if (this.muted) return;
+                this.ensureContext();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                // 각 숫자별 고유의 밝고 상쾌한 화음/아르페지오
+                const presets = {
+                    4:    { notes: [523.25], step: 0, dur: 0.14, type: 'sine', vol: 0.12 },
+                    8:    { notes: [587.33, 739.99], step: 0.035, dur: 0.16, type: 'sine', vol: 0.12 },
+                    16:   { notes: [659.25, 830.61], step: 0.035, dur: 0.18, type: 'triangle', vol: 0.11 },
+                    32:   { notes: [698.46, 880.00, 1046.50], step: 0.035, dur: 0.2, type: 'sine', vol: 0.12 },
+                    64:   { notes: [783.99, 987.77, 1174.66], step: 0.04, dur: 0.22, type: 'triangle', vol: 0.12 },
+                    128:  { notes: [880.00, 1108.73, 1318.51, 1760.00], step: 0.04, dur: 0.28, type: 'sine', vol: 0.12 },
+                    256:  { notes: [987.77, 1244.51, 1479.98, 1975.53], step: 0.042, dur: 0.3, type: 'sine', vol: 0.13 },
+                    512:  { notes: [1046.50, 1318.51, 1567.98, 2093.00], step: 0.045, dur: 0.34, type: 'triangle', vol: 0.12 },
+                    1024: { notes: [1174.66, 1479.98, 1760.00, 2349.32, 2959.96], step: 0.045, dur: 0.38, type: 'sine', vol: 0.13 },
+                    2048: { notes: [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98, 2093.00], step: 0.055, dur: 0.55, type: 'sine', vol: 0.15 }
+                };
+
+                const preset = presets[value] || {
+                    notes: [659.25, 830.61, 987.77, 1318.51, 1661.22, 1975.53, 2637.02],
+                    step: 0.05,
+                    dur: 0.6,
+                    type: 'sine',
+                    vol: 0.15
+                };
+
+                preset.notes.forEach((freq, idx) => {
+                    this.playNote(freq, now + idx * preset.step, preset.dur, preset.type, preset.vol);
+                });
+            }
+
+            playMove() {
+                if (this.muted) return;
+                this.ensureContext();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                this.playNote(220, now, 0.05, 'sine', 0.03);
+            }
+        }
+
+        /**
+         * 2048 (5x5) 게임 메인 클래스
+         */
+        class Game2048 {
+            constructor() {
+                this.size = 5;
+                this.maxSpawnValue = 32;
+                this.sound = new SoundEngine();
+                this.smartSpawn = true;
+                this.grid = [];
+                this.score = 0;
+                this.bestScore = this.loadBestScore();
+                this.history = [];
+                this.hasWon = false;
+                this.keepPlaying = false;
+                this.tileIdCounter = 1;
+                this.isGameOver = false;
+
+                // DOM 참조
+                this.tileLayer = document.getElementById('tile-layer');
+                this.scoreEl = document.getElementById('score-display');
+                this.bestEl = document.getElementById('best-display');
+                this.undoBtn = document.getElementById('undo-btn');
+                this.newGameBtn = document.getElementById('new-game-btn');
+                this.modeToggleBtn = document.getElementById('mode-toggle-btn');
+                this.modeIcon = document.getElementById('mode-icon');
+                this.modeLabel = document.getElementById('mode-label');
+                this.soundToggleBtn = document.getElementById('sound-toggle-btn');
+                this.soundIcon = document.getElementById('sound-icon');
+                this.probBar = document.getElementById('prob-bar');
+                this.probChips = document.getElementById('prob-chips');
+                this.probHint = document.getElementById('prob-hint');
+                this.overlay = document.getElementById('board-overlay');
+                this.overlayTitle = document.getElementById('overlay-title');
+                this.overlaySubtitle = document.getElementById('overlay-subtitle');
+                this.continueBtn = document.getElementById('continue-btn');
+                this.retryBtn = document.getElementById('retry-btn');
+                this.soundTestBar = document.getElementById('sound-test-bar');
+                this.boardContainer = document.getElementById('board-container');
+
+                this.initSoundTestBar();
+                this.bindEvents();
+                this.startNewGame();
+            }
+
+            loadBestScore() {
+                try {
+                    const saved = localStorage.getItem('2048_5x5_smart_best');
+                    return saved ? parseInt(saved, 10) || 0 : 0;
+                } catch (e) {
+                    return 0;
+                }
+            }
+
+            saveBestScore() {
+                try {
+                    localStorage.setItem('2048_5x5_smart_best', String(this.bestScore));
+                } catch (e) {
+                    // 저장소 접근 불가 시 무시
+                }
+            }
+
+            initSoundTestBar() {
+                const values = [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048];
+                const colors = {
+                    4: 'bg-sky-100 text-sky-700',
+                    8: 'bg-sky-200 text-sky-900',
+                    16: 'bg-sky-400 text-white',
+                    32: 'bg-sky-500 text-white',
+                    64: 'bg-sky-600 text-white',
+                    128: 'bg-teal-500 text-white',
+                    256: 'bg-emerald-500 text-white',
+                    512: 'bg-violet-500 text-white',
+                    1024: 'bg-pink-500 text-white',
+                    2048: 'bg-amber-500 text-white'
+                };
+                this.soundTestBar.innerHTML = '';
+                values.forEach(val => {
+                    const btn = document.createElement('button');
+                    btn.className = `sound-chip text-[11px] font-extrabold px-2 py-1 rounded-lg shadow-sm ${colors[val]}`;
+                    btn.textContent = String(val);
+                    btn.addEventListener('click', () => {
+                        this.sound.ensureContext();
+                        if (this.sound.muted) {
+                            this.sound.toggleMute();
+                            this.soundIcon.textContent = '🔊';
+                        }
+                        this.sound.playMerge(val);
+                    });
+                    this.soundTestBar.appendChild(btn);
+                });
+            }
+
+            bindEvents() {
+                // 버튼 이벤트
+                this.newGameBtn.addEventListener('click', () => this.startNewGame());
+                this.retryBtn.addEventListener('click', () => this.startNewGame());
+                this.continueBtn.addEventListener('click', () => {
+                    this.keepPlaying = true;
+                    this.hideOverlay();
+                });
+                this.undoBtn.addEventListener('click', () => this.undo());
+                this.modeToggleBtn.addEventListener('click', () => this.toggleMode());
+                this.soundToggleBtn.addEventListener('click', () => {
+                    const muted = this.sound.toggleMute();
+                    this.soundIcon.textContent = muted ? '🔇' : '🔊';
+                });
+
+                // 키보드 이벤트
+                window.addEventListener('keydown', (e) => {
+                    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                        e.preventDefault();
+                    }
+                    const keyMap = {
+                        ArrowUp: 'up', w: 'up', W: 'up',
+                        ArrowDown: 'down', s: 'down', S: 'down',
+                        ArrowLeft: 'left', a: 'left', A: 'left',
+                        ArrowRight: 'right', d: 'right', D: 'right'
+                    };
+                    const dir = keyMap[e.key];
+                    if (dir) this.move(dir);
+                });
+
+                // 터치 스와이프
+                let startX = 0;
+                let startY = 0;
+                let isDragging = false;
+
+                this.boardContainer.addEventListener('touchstart', (e) => {
+                    if (e.touches.length !== 1) return;
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                    isDragging = true;
+                }, { passive: true });
+
+                this.boardContainer.addEventListener('touchend', (e) => {
+                    if (!isDragging || e.changedTouches.length !== 1) return;
+                    isDragging = false;
+                    const dx = e.changedTouches[0].clientX - startX;
+                    const dy = e.changedTouches[0].clientY - startY;
+                    this.handleSwipe(dx, dy);
+                }, { passive: true });
+
+                // 마우스 드래그
+                this.boardContainer.addEventListener('mousedown', (e) => {
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    isDragging = true;
+                });
+
+                window.addEventListener('mouseup', (e) => {
+                    if (!isDragging) return;
+                    isDragging = false;
+                    const dx = e.clientX - startX;
+                    const dy = e.clientY - startY;
+                    this.handleSwipe(dx, dy);
+                });
+
+                // 리사이즈 대응
+                window.addEventListener('resize', () => this.renderTiles());
+            }
+
+            handleSwipe(dx, dy) {
+                const threshold = 24;
+                if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    this.move(dx > 0 ? 'right' : 'left');
+                } else {
+                    this.move(dy > 0 ? 'down' : 'up');
+                }
+            }
+
+            toggleMode() {
+                this.smartSpawn = !this.smartSpawn;
+                if (this.smartSpawn) {
+                    this.modeIcon.textContent = '✨';
+                    this.modeLabel.textContent = '스마트 스폰 ON';
+                    this.modeToggleBtn.className = 'btn-action flex-1 bg-gradient-to-r from-sky-500 to-teal-500 text-white text-xs sm:text-sm font-extrabold py-2 px-3 rounded-xl shadow-md flex items-center justify-center gap-1.5';
+                } else {
+                    this.modeIcon.textContent = '🎲';
+                    this.modeLabel.textContent = '클래식 모드';
+                    this.modeToggleBtn.className = 'btn-action flex-1 bg-slate-500 text-white text-xs sm:text-sm font-extrabold py-2 px-3 rounded-xl shadow-md flex items-center justify-center gap-1.5';
+                }
+                this.updateProbabilityUI();
+            }
+
+            startNewGame() {
+                this.grid = Array.from({ length: this.size }, () => Array(this.size).fill(null));
+                this.score = 0;
+                this.history = [];
+                this.hasWon = false;
+                this.keepPlaying = false;
+                this.isGameOver = false;
+                this.hideOverlay();
+                this.addRandomTile();
+                this.addRandomTile();
+                this.updateScoreUI();
+                this.updateUndoUI();
+                this.updateProbabilityUI();
+                this.renderTiles();
+            }
+
+            saveHistory() {
+                const snapshot = {
+                    grid: this.grid.map(row => row.map(cell => cell ? { id: cell.id, value: cell.value } : null)),
+                    score: this.score
+                };
+                this.history.push(snapshot);
+                if (this.history.length > 20) this.history.shift();
+                this.updateUndoUI();
+            }
+
+            undo() {
+                if (this.history.length === 0) return;
+                const prev = this.history.pop();
+                this.grid = prev.grid.map(row => row.map(cell => cell ? { ...cell, isNew: false, isMerged: false } : null));
+                this.score = prev.score;
+                this.isGameOver = false;
+                this.hideOverlay();
+                this.updateScoreUI();
+                this.updateUndoUI();
+                this.updateProbabilityUI();
+                this.renderTiles();
+            }
+
+            updateUndoUI() {
+                this.undoBtn.disabled = this.history.length === 0;
+            }
+
+            updateScoreUI() {
+                this.scoreEl.textContent = this.score.toLocaleString();
+                if (this.score > this.bestScore) {
+                    this.bestScore = this.score;
+                    this.saveBestScore();
+                }
+                this.bestEl.textContent = this.bestScore.toLocaleString();
+            }
+
+            /**
+             * 보드 상태를 분석하여 다음 스폰 숫자의 확률 분포 계산 (최대 32 엄격 고정)
+             */
+            calculateSpawnProbabilities() {
+                if (!this.smartSpawn) {
+                    return {
+                        distribution: [{ value: 2, prob: 90 }, { value: 4, prob: 10 }],
+                        hint: '클래식 모드 (2: 90%, 4: 10%)'
+                    };
+                }
+
+                const counts = new Map();
+                let maxVal = 0;
+                let totalTiles = 0;
+
+                for (let r = 0; r < this.size; r++) {
+                    for (let c = 0; c < this.size; c++) {
+                        const tile = this.grid[r][c];
+                        if (!tile) continue;
+                        counts.set(tile.value, (counts.get(tile.value) || 0) + 1);
+                        if (tile.value > maxVal) maxVal = tile.value;
+                        totalTiles++;
+                    }
+                }
+
+                if (totalTiles === 0 || maxVal < 8) {
+                    return {
+                        distribution: [{ value: 2, prob: 75 }, { value: 4, prob: 25 }],
+                        hint: '초반 세팅 (2 & 4 위주)'
+                    };
+                }
+
+                const allowedCandidates = [2, 4, 8, 16, 32];
+                const weights = new Map();
+                let mostFreqVal = 2;
+                let maxCount = 0;
+
+                allowedCandidates.forEach(val => {
+                    const cnt = counts.get(val) || 0;
+                    if (cnt > maxCount) {
+                        maxCount = cnt;
+                        mostFreqVal = val;
+                    }
+                });
+
+                allowedCandidates.forEach(val => {
+                    const cnt = counts.get(val) || 0;
+                    if (cnt === 0) {
+                        if (maxVal >= 64 && val >= 4 && val <= 32) {
+                            weights.set(val, 2);
+                        }
+                        return;
+                    }
+
+                    let w = cnt * 14;
+                    if (cnt % 2 === 1) w += 18;
+                    if (val === mostFreqVal) w += 15;
+
+                    if (val === 2) {
+                        if (maxVal >= 128) w *= 0.03;
+                        else if (maxVal >= 64) w *= 0.08;
+                        else if (maxVal >= 32) w *= 0.25;
+                        else if (maxVal >= 16) w *= 0.5;
+                    } else if (val === 4 && maxVal >= 128) {
+                        w *= 0.3;
+                    }
+
+                    if (w > 0.1) weights.set(val, w);
+                });
+
+                if (weights.size === 0) {
+                    const fallbackVal = maxVal >= 64 ? 32 : (maxVal >= 32 ? 16 : 4);
+                    return {
+                        distribution: [{ value: fallbackVal, prob: 100 }],
+                        hint: `최대 스폰 32 고정 (${fallbackVal} 생성)`
+                    };
+                }
+
+                let sumW = 0;
+                weights.forEach(w => { sumW += w; });
+
+                const dist = [];
+                weights.forEach((w, val) => {
+                    dist.push({ value: val, rawProb: (w / sumW) * 100 });
+                });
+                dist.sort((a, b) => a.value - b.value);
+
+                const finalDist = dist.map(item => ({
+                    value: item.value,
+                    prob: Math.max(1, Math.round(item.rawProb))
+                }));
+
+                const roundedSum = finalDist.reduce((acc, cur) => acc + cur.prob, 0);
+                if (finalDist.length > 0 && roundedSum !== 100) {
+                    let maxIdx = 0;
+                    for (let i = 1; i < finalDist.length; i++) {
+                        if (finalDist[i].prob > finalDist[maxIdx].prob) maxIdx = i;
+                    }
+                    finalDist[maxIdx].prob = Math.max(1, finalDist[maxIdx].prob + (100 - roundedSum));
+                }
+
+                const hintMsg = maxVal >= 64
+                    ? `최댓값 ${maxVal} → 2 억제 · 최다(${mostFreqVal}) 우선`
+                    : `최다 숫자(${mostFreqVal}) 우선 · 최대 32`;
+
+                return { distribution: finalDist, hint: hintMsg };
+            }
+
+            pickSpawnValue() {
+                const { distribution } = this.calculateSpawnProbabilities();
+                const rand = Math.random() * 100;
+                let acc = 0;
+                for (let i = 0; i < distribution.length; i++) {
+                    acc += distribution[i].prob;
+                    if (rand <= acc) return distribution[i].value;
+                }
+                return distribution[0].value;
+            }
+
+            updateProbabilityUI() {
+                const { distribution, hint } = this.calculateSpawnProbabilities();
+                this.probHint.textContent = hint;
+
+                const barColors = {
+                    2: 'bg-slate-400',
+                    4: 'bg-sky-300',
+                    8: 'bg-sky-400',
+                    16: 'bg-sky-500',
+                    32: 'bg-teal-500'
+                };
+                const chipStyles = {
+                    2: 'bg-slate-100 text-slate-600 border-slate-200',
+                    4: 'bg-sky-50 text-sky-700 border-sky-200',
+                    8: 'bg-sky-100 text-sky-800 border-sky-300',
+                    16: 'bg-sky-500 text-white border-sky-500',
+                    32: 'bg-teal-500 text-white border-teal-500'
+                };
+
+                this.probBar.innerHTML = '';
+                this.probChips.innerHTML = '';
+
+                distribution.forEach(item => {
+                    const seg = document.createElement('div');
+                    seg.className = `${barColors[item.value] || 'bg-sky-500'} h-full transition-all duration-300`;
+                    seg.style.width = `${item.prob}%`;
+                    this.probBar.appendChild(seg);
+
+                    const chip = document.createElement('div');
+                    chip.className = `px-2 py-0.5 rounded-lg border flex items-center gap-1 ${chipStyles[item.value] || 'bg-slate-100 text-slate-700'}`;
+                    chip.innerHTML = `<span>${item.value}</span><span class="opacity-80">${item.prob}%</span>`;
+                    this.probChips.appendChild(chip);
+                });
+            }
+
+            addRandomTile() {
+                const empty = [];
+                for (let r = 0; r < this.size; r++) {
+                    for (let c = 0; c < this.size; c++) {
+                        if (!this.grid[r][c]) empty.push({ r, c });
+                    }
+                }
+                if (empty.length === 0) return false;
+                const spot = empty[Math.floor(Math.random() * empty.length)];
+                const value = this.pickSpawnValue();
+                this.grid[spot.r][spot.c] = {
+                    id: this.tileIdCounter++,
+                    value,
+                    isNew: true,
+                    isMerged: false
+                };
+                return true;
+            }
+
+            slideLine(line) {
+                const nonNull = line.filter(cell => cell !== null).map(cell => ({ ...cell, isNew: false, isMerged: false }));
+                const result = [];
+                const mergedValues = [];
+                let gained = 0;
+
+                let i = 0;
+                while (i < nonNull.length) {
+                    if (i + 1 < nonNull.length && nonNull[i].value === nonNull[i + 1].value) {
+                        const newVal = nonNull[i].value * 2;
+                        result.push({
+                            id: this.tileIdCounter++,
+                            value: newVal,
+                            isNew: false,
+                            isMerged: true
+                        });
+                        gained += newVal;
+                        mergedValues.push(newVal);
+                        i += 2;
+                    } else {
+                        result.push(nonNull[i]);
+                        i += 1;
+                    }
+                }
+
+                while (result.length < this.size) {
+                    result.push(null);
+                }
+                return { result, gained, mergedValues };
+            }
+
+            move(direction) {
+                if (this.isGameOver) return;
+                this.sound.ensureContext();
+
+                const prevSnapshot = this.grid.map(row => row.map(cell => cell ? cell.value : 0));
+                const nextGrid = Array.from({ length: this.size }, () => Array(this.size).fill(null));
+                let totalGained = 0;
+                const allMerged = [];
+
+                for (let idx = 0; idx < this.size; idx++) {
+                    const line = [];
+                    for (let k = 0; k < this.size; k++) {
+                        if (direction === 'left') line.push(this.grid[idx][k]);
+                        else if (direction === 'right') line.push(this.grid[idx][this.size - 1 - k]);
+                        else if (direction === 'up') line.push(this.grid[k][idx]);
+                        else if (direction === 'down') line.push(this.grid[this.size - 1 - k][idx]);
+                    }
+
+                    const { result, gained, mergedValues } = this.slideLine(line);
+                    totalGained += gained;
+                    allMerged.push(...mergedValues);
+
+                    for (let k = 0; k < this.size; k++) {
+                        if (direction === 'left') nextGrid[idx][k] = result[k];
+                        else if (direction === 'right') nextGrid[idx][this.size - 1 - k] = result[k];
+                        else if (direction === 'up') nextGrid[k][idx] = result[k];
+                        else if (direction === 'down') nextGrid[this.size - 1 - k][idx] = result[k];
+                    }
+                }
+
+                // 보드 변화 여부 확인
+                let moved = false;
+                for (let r = 0; r < this.size; r++) {
+                    for (let c = 0; c < this.size; c++) {
+                        const nextVal = nextGrid[r][c] ? nextGrid[r][c].value : 0;
+                        if (prevSnapshot[r][c] !== nextVal) {
+                            moved = true;
+                            break;
+                        }
+                    }
+                    if (moved) break;
+                }
+
+                if (!moved) return;
+
+                this.saveHistory();
+                this.grid = nextGrid;
+                this.score += totalGained;
+                this.addRandomTile();
+
+                // 효과음 재생 (가장 높은 합쳐진 숫자 기준)
+                if (allMerged.length > 0) {
+                    const highestMerge = Math.max(...allMerged);
+                    this.sound.playMerge(highestMerge);
+                    if (highestMerge >= 2048 && !this.hasWon && !this.keepPlaying) {
+                        this.hasWon = true;
+                        this.showOverlay('축하합니다! 2048 달성! 🎉', '계속 플레이하거나 새 게임을 시작할 수 있습니다.', true);
+                    }
+                } else {
+                    this.sound.playMove();
+                }
+
+                this.updateScoreUI();
+                this.updateProbabilityUI();
+                this.renderTiles();
+
+                if (!this.canMove()) {
+                    this.isGameOver = true;
+                    this.showOverlay('게임 오버!', `최종 점수: ${this.score.toLocaleString()}점`, false);
+                }
+            }
+
+            canMove() {
+                for (let r = 0; r < this.size; r++) {
+                    for (let c = 0; c < this.size; c++) {
+                        const cell = this.grid[r][c];
+                        if (!cell) return true;
+                        if (c + 1 < this.size && this.grid[r][c + 1] && this.grid[r][c + 1].value === cell.value) return true;
+                        if (r + 1 < this.size && this.grid[r + 1][c] && this.grid[r + 1][c].value === cell.value) return true;
+                    }
+                }
+                return false;
+            }
+
+            showOverlay(title, subtitle, showContinue) {
+                this.overlayTitle.textContent = title;
+                this.overlaySubtitle.textContent = subtitle;
+                if (showContinue) {
+                    this.continueBtn.classList.remove('hidden');
+                } else {
+                    this.continueBtn.classList.add('hidden');
+                }
+                this.overlay.classList.add('active');
+            }
+
+            hideOverlay() {
+                this.overlay.classList.remove('active');
+            }
+
+            renderTiles() {
+                const layerWidth = this.tileLayer.clientWidth;
+                if (layerWidth === 0) return;
+
+                const gap = 8;
+                const cellSize = (layerWidth - gap * (this.size - 1)) / this.size;
+                this.tileLayer.innerHTML = '';
+
+                for (let r = 0; r < this.size; r++) {
+                    for (let c = 0; c < this.size; c++) {
+                        const tile = this.grid[r][c];
+                        if (!tile) continue;
+
+                        const el = document.createElement('div');
+                        const valueClass = tile.value <= 2048 ? `tile-${tile.value}` : 'tile-super';
+                        el.className = `tile ${valueClass}`;
+                        if (tile.isNew) el.classList.add('tile-new');
+                        if (tile.isMerged) el.classList.add('tile-merged');
+
+                        const x = c * (cellSize + gap);
+                        const y = r * (cellSize + gap);
+                        el.style.width = `${cellSize}px`;
+                        el.style.height = `${cellSize}px`;
+                        el.style.transform = `translate(${x}px, ${y}px)`;
+
+                        const inner = document.createElement('div');
+                        inner.className = 'tile-inner';
+                        inner.textContent = String(tile.value);
+
+                        const len = String(tile.value).length;
+                        if (len <= 2) inner.style.fontSize = `${cellSize * 0.44}px`;
+                        else if (len === 3) inner.style.fontSize = `${cellSize * 0.36}px`;
+                        else if (len === 4) inner.style.fontSize = `${cellSize * 0.28}px`;
+                        else inner.style.fontSize = `${cellSize * 0.23}px`;
+
+                        el.appendChild(inner);
+                        this.tileLayer.appendChild(el);
+                    }
+                }
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            window.game2048 = new Game2048();
+        });
+    </script>
+</body>
+</html>
