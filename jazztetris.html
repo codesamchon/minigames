@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>재즈 라운지 테트리스</title>
+    <!-- 외부 CDN 없이 100% 오프라인에서 즉시 동작하는 자체 내장 스타일시트 & Web Audio FM 엔진 -->
+    <style>
+        :root {
+            --bg-dark: #0d0f17;
+            --panel-bg: rgba(24, 28, 42, 0.88);
+            --gold-accent: #f59e0b;
+            --gold-soft: #fcd34d;
+        }
+
+        body {
+            background: radial-gradient(circle at 50% 15%, #1e2238 0%, #0d0f17 75%);
+            color: #f8fafc;
+            font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, system-ui, sans-serif;
+            touch-action: manipulation;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .jazz-title {
+            font-family: Georgia, "Times New Roman", "AppleMyungjo", "Batang", serif;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+
+        /* 바이닐 레코드 회전 애니메이션 */
+        @keyframes spinVinyl {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .vinyl-spinning {
+            animation: spinVinyl 4s linear infinite;
+        }
+
+        .vinyl-paused {
+            animation: spinVinyl 4s linear infinite;
+            animation-play-state: paused;
+        }
+
+        /* 게임 조작 버튼 커스텀 스타일 */
+        .arcade-btn {
+            background: linear-gradient(145deg, #262b40, #181c2b);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.1);
+            transition: all 0.12s ease;
+        }
+
+        .arcade-btn:active {
+            transform: translateY(2px) scale(0.96);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+            border-color: rgba(245, 158, 11, 0.8);
+            background: linear-gradient(145deg, #323854, #1e2336);
+        }
+
+        .gold-btn {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #0f172a;
+            font-weight: 700;
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.35);
+            transition: all 0.15s ease;
+        }
+
+        .gold-btn:hover {
+            filter: brightness(1.08);
+        }
+
+        .gold-btn:active {
+            transform: translateY(2px);
+        }
+
+        canvas {
+            display: block;
+            border-radius: 0.75rem;
+        }
+
+        /* =================================================================
+           오프라인 내장 리셋(Preflight) & 유틸리티 스타일시트
+           ================================================================= */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            border-width: 0;
+            border-style: solid;
+            border-color: #e5e7eb;
+        }
+        html {
+            line-height: 1.5;
+            -webkit-text-size-adjust: 100%;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            margin: 0;
+            line-height: inherit;
+        }
+        h1, h2, h3, p {
+            margin: 0;
+            font-size: inherit;
+            font-weight: inherit;
+        }
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+        button {
+            font-family: inherit;
+            font-size: 100%;
+            font-weight: inherit;
+            line-height: inherit;
+            color: inherit;
+            margin: 0;
+            padding: 0;
+            background-color: transparent;
+            background-image: none;
+            cursor: pointer;
+        }
+        strong { font-weight: 700; }
+        svg { display: block; vertical-align: middle; }
+
+        /* Sizing & Layout */
+        .min-h-screen { min-height: 100vh; min-height: 100dvh; }
+        .w-full { width: 100%; }
+        .h-full { height: 100%; }
+        .w-8 { width: 2rem; }
+        .h-8 { height: 2rem; }
+        .w-9 { width: 2.25rem; }
+        .h-9 { height: 2.25rem; }
+        .w-14 { width: 3.5rem; }
+        .h-14 { height: 3.5rem; }
+        .max-w-md { max-width: 28rem; }
+        .max-w-2xl { max-width: 42rem; }
+        .min-w-0 { min-width: 0px; }
+
+        .relative { position: relative; }
+        .absolute { position: absolute; }
+        .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+        .z-20 { z-index: 20; }
+
+        .flex { display: flex; }
+        .grid { display: grid; }
+        .hidden { display: none; }
+        .flex-col { flex-direction: column; }
+        .flex-1 { flex: 1 1 0%; }
+        .flex-\[2\] { flex: 2 2 0%; }
+        .flex-shrink-0 { flex-shrink: 0; }
+        .items-center { align-items: center; }
+        .justify-center { justify-content: center; }
+        .justify-between { justify-content: space-between; }
+        .justify-around { justify-content: space-around; }
+        .grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+        .order-1 { order: 1; }
+        .order-2 { order: 2; }
+        .order-3 { order: 3; }
+
+        .gap-1 { gap: 0.25rem; }
+        .gap-1\.5 { gap: 0.375rem; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-2\.5 { gap: 0.625rem; }
+        .gap-3 { gap: 0.75rem; }
+        .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem; }
+
+        /* Spacing */
+        .my-auto { margin-top: auto; margin-bottom: auto; }
+        .mb-1 { margin-bottom: 0.25rem; }
+        .mb-2 { margin-bottom: 0.5rem; }
+        .mb-3 { margin-bottom: 0.75rem; }
+        .mb-5 { margin-bottom: 1.25rem; }
+        .mt-1 { margin-top: 0.25rem; }
+        .mt-2 { margin-top: 0.5rem; }
+        .mt-4 { margin-top: 1rem; }
+
+        .p-2 { padding: 0.5rem; }
+        .p-2\.5 { padding: 0.625rem; }
+        .p-3 { padding: 0.75rem; }
+        .p-5 { padding: 1.25rem; }
+        .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+        .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+        .px-4 { padding-left: 1rem; padding-right: 1rem; }
+        .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+        .px-7 { padding-left: 1.75rem; padding-right: 1.75rem; }
+        .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+        .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+
+        /* Typography */
+        .text-\[10px\] { font-size: 10px; }
+        .text-\[11px\] { font-size: 11px; }
+        .text-xs { font-size: 0.75rem; line-height: 1rem; }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+        .text-base { font-size: 1rem; line-height: 1.5rem; }
+        .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+        .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+
+        .font-semibold { font-weight: 600; }
+        .font-bold { font-weight: 700; }
+
+        .leading-none { line-height: 1; }
+        .leading-tight { line-height: 1.25; }
+        .leading-snug { line-height: 1.375; }
+        .leading-relaxed { line-height: 1.625; }
+
+        .tracking-wide { letter-spacing: 0.025em; }
+        .tracking-wider { letter-spacing: 0.05em; }
+        .uppercase { text-transform: uppercase; }
+        .text-center { text-align: center; }
+        .truncate {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Colors & Backgrounds */
+        .text-slate-100 { color: #f1f5f9; }
+        .text-slate-200 { color: #e2e8f0; }
+        .text-slate-300 { color: #cbd5e1; }
+        .text-slate-400 { color: #94a3b8; }
+        .text-amber-300 { color: #fcd34d; }
+        .text-amber-300\/80 { color: rgba(252, 211, 77, 0.8); }
+        .text-amber-300\/90 { color: rgba(252, 211, 77, 0.9); }
+        .text-amber-400 { color: #fbbf24; }
+        .text-amber-400\/90 { color: rgba(251, 191, 36, 0.9); }
+        .text-emerald-400 { color: #34d399; }
+        .hover\:text-amber-300:hover { color: #fcd34d; }
+
+        .bg-slate-900\/60 { background-color: rgba(15, 23, 42, 0.6); }
+        .bg-slate-900\/80 { background-color: rgba(15, 23, 42, 0.8); }
+        .bg-slate-900\/90 { background-color: rgba(15, 23, 42, 0.9); }
+        .bg-slate-950\/70 { background-color: rgba(2, 6, 23, 0.7); }
+        .bg-slate-950\/85 { background-color: rgba(2, 6, 23, 0.85); }
+        .bg-amber-500\/15 { background-color: rgba(245, 158, 11, 0.15); }
+
+        /* Borders & Radius */
+        .border { border-width: 1px; }
+        .border-2 { border-width: 2px; }
+        .border-amber-400\/40 { border-color: rgba(251, 191, 36, 0.4); }
+        .border-amber-500\/20 { border-color: rgba(245, 158, 11, 0.2); }
+        .border-amber-500\/25 { border-color: rgba(245, 158, 11, 0.25); }
+        .border-amber-500\/35 { border-color: rgba(245, 158, 11, 0.35); }
+        .border-amber-500\/50 { border-color: rgba(245, 158, 11, 0.5); }
+        .border-slate-700\/40 { border-color: rgba(51, 65, 85, 0.4); }
+
+        .rounded-lg { border-radius: 0.5rem; }
+        .rounded-xl { border-radius: 0.75rem; }
+        .rounded-2xl { border-radius: 1rem; }
+        .rounded-full { border-radius: 9999px; }
+
+        /* Effects */
+        .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.35), 0 4px 6px -4px rgba(0, 0, 0, 0.3); }
+        .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6); }
+        .drop-shadow { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+        .backdrop-blur-sm { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+        .backdrop-blur-md { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+
+        /* Responsive Breakpoints (sm: 640px, md: 768px) */
+        @media (min-width: 640px) {
+            .sm\:block { display: block; }
+            .sm\:inline { display: inline; }
+            .sm\:hidden { display: none; }
+            .sm\:w-9 { width: 2.25rem; }
+            .sm\:h-9 { height: 2.25rem; }
+            .sm\:gap-2 { gap: 0.5rem; }
+            .sm\:gap-3 { gap: 0.75rem; }
+            .sm\:px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+            .sm\:px-4 { padding-left: 1rem; padding-right: 1rem; }
+            .sm\:py-5 { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+            .sm\:text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+            .sm\:text-base { font-size: 1rem; line-height: 1.5rem; }
+            .sm\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+            .sm\:text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+        }
+
+        @media (min-width: 768px) {
+            .md\:flex { display: flex; }
+            .md\:hidden { display: none; }
+            .md\:flex-row { flex-direction: row; }
+            .md\:flex-col { flex-direction: column; }
+            .md\:flex-none { flex: none; }
+            .md\:items-start { align-items: flex-start; }
+            .md\:w-36 { width: 9rem; }
+            .md\:gap-5 { gap: 1.25rem; }
+            .md\:order-1 { order: 1; }
+            .md\:order-2 { order: 2; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between py-3 px-3 sm:py-5">
+
+    <!-- 상단 헤더 & 런처 복귀 & 재즈 오디오 컨트롤 바 -->
+    <header class="w-full max-w-2xl flex items-center justify-between gap-2 bg-slate-900/80 border border-amber-500/25 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg backdrop-blur-md mb-2">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <a id="launcherBackBtn" href="./index.html" class="arcade-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm text-slate-200 hover:text-amber-300 flex items-center gap-1 flex-shrink-0" title="미니게임 아케이드 런처로 돌아가기">
+                <span>←</span>
+                <span class="hidden sm:inline">런처로</span>
+                <span class="sm:hidden">런처</span>
+            </a>
+            <!-- 회전하는 LP 레코드 SVG 아이콘 -->
+            <div id="vinylIcon" class="w-8 h-8 sm:w-9 sm:h-9 flex-shrink-0 vinyl-paused">
+                <svg viewBox="0 0 64 64" class="w-full h-full drop-shadow">
+                    <circle cx="32" cy="32" r="30" fill="#111827" stroke="#f59e0b" stroke-width="2"/>
+                    <circle cx="32" cy="32" r="23" fill="none" stroke="#374151" stroke-width="1" stroke-dasharray="4 3"/>
+                    <circle cx="32" cy="32" r="17" fill="none" stroke="#374151" stroke-width="1" stroke-dasharray="3 2"/>
+                    <circle cx="32" cy="32" r="10" fill="#f59e0b"/>
+                    <circle cx="32" cy="32" r="3.5" fill="#0d0f17"/>
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <h1 class="jazz-title text-base sm:text-xl text-amber-400 leading-tight truncate">Jazz Tetris</h1>
+                <p id="musicStatusText" class="text-[11px] text-slate-400 truncate">FM Jazz Quartet • 대기 중</p>
+            </div>
+        </div>
+
+        <!-- 상단 액션 버튼 -->
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            <button id="bgmToggleBtn" class="arcade-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm text-amber-300 flex items-center gap-1.5" title="사운드 모드 전환 (재즈 ON / 효과음만 / 음소거)">
+                <span id="bgmIcon">🎷</span>
+                <span id="bgmLabel" class="hidden sm:inline">재즈 ON</span>
+            </button>
+            <button id="pauseBtn" class="arcade-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm text-slate-200">
+                일시정지
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 게임 영역 -->
+    <main class="w-full max-w-2xl flex flex-col md:flex-row items-center md:items-start justify-center gap-3 md:gap-5 my-auto">
+
+        <!-- 모바일용 상단 요약 바 & 데스크톱용 좌측 패널 (HOLD & 점수) -->
+        <div class="w-full md:w-36 flex md:flex-col justify-between gap-2 order-1 md:order-1">
+            <!-- HOLD 박스 -->
+            <div class="bg-slate-900/80 border border-amber-500/20 rounded-2xl p-2.5 flex flex-col items-center justify-center flex-1 md:flex-none">
+                <span class="text-[11px] font-semibold tracking-wider text-amber-400/90 uppercase mb-1">Hold (C)</span>
+                <canvas id="holdCanvas" width="80" height="64" class="bg-slate-950/70 rounded-lg"></canvas>
+            </div>
+
+            <!-- 점수 / 레벨 / 라인 정보 -->
+            <div class="bg-slate-900/80 border border-amber-500/20 rounded-2xl p-2.5 flex md:flex-col justify-around flex-[2] md:flex-none gap-2 text-center">
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Score</div>
+                    <div id="scoreVal" class="text-base sm:text-lg font-bold text-amber-300">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Level</div>
+                    <div id="levelVal" class="text-base sm:text-lg font-bold text-slate-100">1</div>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Lines</div>
+                    <div id="linesVal" class="text-base sm:text-lg font-bold text-emerald-400">0</div>
+                </div>
+            </div>
+
+            <!-- 모바일 전용 NEXT 박스 (작은 화면에서는 상단 우측에 나란히 배치) -->
+            <div class="md:hidden bg-slate-900/80 border border-amber-500/20 rounded-2xl p-2.5 flex flex-col items-center justify-center flex-1">
+                <span class="text-[11px] font-semibold tracking-wider text-amber-400/90 uppercase mb-1">Next</span>
+                <canvas id="nextCanvasMobile" width="80" height="64" class="bg-slate-950/70 rounded-lg"></canvas>
+            </div>
+        </div>
+
+        <!-- 중앙 메인 보드 컨테이너 -->
+        <div class="relative order-2 md:order-2 flex items-center justify-center p-2 bg-slate-900/90 border-2 border-amber-500/35 rounded-2xl shadow-2xl">
+            <canvas id="boardCanvas"></canvas>
+
+            <!-- 시작 / 일시정지 / 게임오버 오버레이 모달 -->
+            <div id="overlayModal" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-5 text-center z-20">
+                <div class="w-14 h-14 mb-3 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-2xl">
+                    🎺
+                </div>
+                <h2 id="modalTitle" class="jazz-title text-2xl text-amber-400 mb-1">Midnight Jazz Club</h2>
+                <p id="modalDesc" class="text-xs sm:text-sm text-slate-300 mb-5 leading-relaxed">
+                    감미로운 스윙 재즈 연주와 함께<br>여유롭게 블록을 쌓아보세요.
+                </p>
+                <button id="startGameBtn" class="gold-btn px-7 py-3 rounded-xl text-sm sm:text-base tracking-wide">
+                    연주 및 게임 시작
+                </button>
+                <div class="mt-4 text-[11px] text-slate-400 hidden sm:block leading-relaxed">
+                    ← → : 이동 &nbsp;|&nbsp; ↑ : 회전 &nbsp;|&nbsp; ↓ : 소프트 드롭<br>
+                    Space : 하드 드롭 &nbsp;|&nbsp; C / Shift : 홀드
+                </div>
+            </div>
+        </div>
+
+        <!-- 데스크톱 전용 우측 패널 (NEXT & 가이드) -->
+        <div class="hidden md:flex md:w-36 flex-col gap-3 order-3">
+            <div class="bg-slate-900/80 border border-amber-500/20 rounded-2xl p-3 flex flex-col items-center">
+                <span class="text-xs font-semibold tracking-wider text-amber-400/90 uppercase mb-2">Next Piece</span>
+                <canvas id="nextCanvasDesktop" width="96" height="80" class="bg-slate-950/70 rounded-lg"></canvas>
+            </div>
+
+            <div class="bg-slate-900/60 border border-slate-700/40 rounded-2xl p-3 text-xs text-slate-400 space-y-1.5">
+                <div class="text-amber-300/90 font-semibold mb-1">🎹 FM 신디사이저</div>
+                <p class="leading-snug text-[11px]">
+                    FM 합성 기반의 로즈 일렉트릭 피아노, 우드 베이스, 브러시 드럼, 색소폰 솔로가 실시간 연주됩니다.
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <!-- 하단 컨트롤 버튼 바 (캔버스 외부 배치, 터치 & 마우스 완벽 대응) -->
+    <footer class="w-full max-w-md mt-2">
+        <div class="grid grid-cols-5 gap-2">
+            <button id="btnLeft" class="arcade-btn py-3 rounded-2xl flex flex-col items-center justify-center text-slate-100" aria-label="왼쪽 이동">
+                <span class="text-lg leading-none">◀</span>
+                <span class="text-[10px] text-slate-400 mt-1">이동</span>
+            </button>
+            <button id="btnDown" class="arcade-btn py-3 rounded-2xl flex flex-col items-center justify-center text-slate-100" aria-label="아래로 내리기">
+                <span class="text-lg leading-none">▼</span>
+                <span class="text-[10px] text-slate-400 mt-1">내리기</span>
+            </button>
+            <button id="btnRotate" class="arcade-btn py-3 rounded-2xl flex flex-col items-center justify-center text-amber-300" aria-label="블록 회전">
+                <span class="text-lg leading-none">↻</span>
+                <span class="text-[10px] text-amber-300/80 mt-1">회전</span>
+            </button>
+            <button id="btnRight" class="arcade-btn py-3 rounded-2xl flex flex-col items-center justify-center text-slate-100" aria-label="오른쪽 이동">
+                <span class="text-lg leading-none">▶</span>
+                <span class="text-[10px] text-slate-400 mt-1">이동</span>
+            </button>
+            <button id="btnHardDrop" class="arcade-btn py-3 rounded-2xl flex flex-col items-center justify-center text-amber-400 border-amber-500/50" aria-label="하드 드롭">
+                <span class="text-lg leading-none">⏬</span>
+                <span class="text-[10px] text-amber-400/90 mt-1">드롭</span>
+            </button>
+        </div>
+        <div class="flex justify-center mt-2">
+            <button id="btnHold" class="arcade-btn px-6 py-1.5 rounded-xl text-xs text-slate-300 flex items-center gap-1.5">
+                <span>⇄ 블록 홀드 (Hold)</span>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * 1. 순수 Web Audio API 기반 100% 오프라인 FM 신디사이저 프로시저럴 재즈 사운드 엔진
+         * 외부 Tone.js CDN 없이 브라우저 내장 Web Audio API만으로 주파수 변조(FM Synthesis),
+         * 코러스/스테레오 리버브/컴프레서 체인을 구성해 빈티지 로즈 피아노, 우드 베이스,
+         * 금속 배음 라이드 심벌, 핑크 노이즈 브러시 스네어, 비브라토 관악기 솔로를 실시간 합성합니다.
+         */
+        class LoungeJazzAudio {
+            constructor() {
+                this.ctx = null;
+                this.initialized = false;
+                // 사운드 모드: 'JAZZ'(배경음악만 재생, 게임 효과음 끔) | 'SFX'(음악 끄고 게임 효과음만 재생) | 'MUTE'(전체 음소거)
+                this.soundMode = "JAZZ";
+                this.isPlaying = false;
+                this.stepIndex = 0;
+                this.lastSoloIdx = 2;
+                this.lastSoloFreq = null;
+                this.baseBpm = 112;
+                this.currentBpm = 112;
+                this.swing = 0.38;
+                this.nextStepTime = 0;
+                this.schedulerId = null;
+
+                // 오리지널 라운지 스윙 코드 진행 (Dm9 - G13 - Cmaj9 - A7alt 계열 보이싱)
+                this.progression = [
+                    {
+                        chords: ["D3", "F3", "A3", "C4", "E4"],
+                        bassWalk: ["D2", "F2", "A2", "Ab2"],
+                        scale: ["D4", "F4", "G4", "A4", "C5", "E5"]
+                    },
+                    {
+                        chords: ["G3", "B3", "F4", "A4", "E5"],
+                        bassWalk: ["G2", "B2", "D2", "Db2"],
+                        scale: ["G4", "A4", "B4", "D5", "E5", "F5"]
+                    },
+                    {
+                        chords: ["C3", "E3", "G3", "B3", "D4"],
+                        bassWalk: ["C2", "E2", "G2", "Bb2"],
+                        scale: ["C4", "E4", "G4", "A4", "B4", "D5"]
+                    },
+                    {
+                        chords: ["A3", "C#4", "G4", "Bb4", "C5"],
+                        bassWalk: ["A1", "C#2", "E2", "Eb2"],
+                        scale: ["A4", "Bb4", "C#5", "E5", "F5", "G5"]
+                    }
+                ];
+            }
+
+            noteToFreq(note) {
+                if (typeof note === "number") return note;
+                const match = /^([A-G])([#b]?)(-?\d+)$/.exec(note);
+                if (!match) return 440;
+                const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+                let semi = semitones[match[1]];
+                if (match[2] === "#") semi += 1;
+                else if (match[2] === "b") semi -= 1;
+                const octave = parseInt(match[3], 10);
+                const midi = (octave + 1) * 12 + semi;
+                return 440 * Math.pow(2, (midi - 69) / 12);
+            }
+
+            durToSec(dur) {
+                const beat = 60 / this.currentBpm;
+                switch (dur) {
+                    case "2n": return beat * 2;
+                    case "4n": return beat;
+                    case "8n": return beat * 0.5;
+                    case "16n": return beat * 0.25;
+                    case "32n": return beat * 0.125;
+                    case "64n": return beat * 0.0625;
+                    default: return typeof dur === "number" ? dur : beat * 0.5;
+                }
+            }
+
+            async init() {
+                if (this.initialized) {
+                    if (this.ctx && this.ctx.state === "suspended") {
+                        await this.ctx.resume();
+                    }
+                    return;
+                }
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    this.ctx = new AudioCtx();
+                    if (this.ctx.state === "suspended") {
+                        await this.ctx.resume();
+                    }
+
+                    // 마스터 컴프레서 및 게인
+                    this.compressor = this.ctx.createDynamicsCompressor();
+                    this.compressor.threshold.value = -18;
+                    this.compressor.ratio.value = 3;
+                    this.compressor.attack.value = 0.01;
+                    this.compressor.release.value = 0.22;
+
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.value = 0.88;
+                    this.compressor.connect(this.masterGain);
+                    this.masterGain.connect(this.ctx.destination);
+
+                    // 재즈 클럽 공간감을 위한 알고리즘 스테레오 리버브 임펄스 응답 생성
+                    this.reverbConv = this.ctx.createConvolver();
+                    this.reverbConv.buffer = this.buildReverbIR(2.4, 2.8);
+                    this.reverbWet = this.ctx.createGain();
+                    this.reverbWet.gain.value = 0.28;
+                    this.reverbConv.connect(this.reverbWet);
+                    this.reverbWet.connect(this.compressor);
+
+                    // 빈티지 로즈 피아노용 스테레오 코러스 버스
+                    this.epianoBus = this.ctx.createGain();
+                    this.epianoBus.gain.value = 0.34;
+                    this.epianoBus.connect(this.compressor);
+                    this.epianoBus.connect(this.reverbConv);
+
+                    const chorusDelay = this.ctx.createDelay(0.05);
+                    chorusDelay.delayTime.value = 0.014;
+                    const chorusLfo = this.ctx.createOscillator();
+                    chorusLfo.frequency.value = 1.8;
+                    const chorusDepth = this.ctx.createGain();
+                    chorusDepth.gain.value = 0.0025;
+                    chorusLfo.connect(chorusDepth);
+                    chorusDepth.connect(chorusDelay.delayTime);
+                    chorusLfo.start();
+
+                    const chorusMix = this.ctx.createGain();
+                    chorusMix.gain.value = 0.35;
+                    this.epianoBus.connect(chorusDelay);
+                    chorusDelay.connect(chorusMix);
+                    chorusMix.connect(this.compressor);
+                    chorusMix.connect(this.reverbConv);
+
+                    // 우드 베이스 / 드럼 / 관악기 솔로 버스
+                    this.bassBus = this.ctx.createGain();
+                    this.bassBus.gain.value = 0.56;
+                    this.bassBus.connect(this.compressor);
+
+                    this.drumBus = this.ctx.createGain();
+                    this.drumBus.gain.value = 0.42;
+                    this.drumBus.connect(this.compressor);
+                    this.drumBus.connect(this.reverbConv);
+
+                    this.soloBus = this.ctx.createGain();
+                    this.soloBus.gain.value = 0.30;
+                    this.soloBus.connect(this.compressor);
+                    this.soloBus.connect(this.reverbConv);
+
+                    // 브러시 드럼용 핑크 노이즈 버퍼 미리 합성
+                    this.pinkNoiseBuffer = this.buildPinkNoiseBuffer(0.45);
+
+                    this.initialized = true;
+                } catch (err) {
+                    console.warn("오디오 초기화 오류:", err);
+                }
+            }
+
+            buildReverbIR(durationSec, decayRate) {
+                const sr = this.ctx.sampleRate;
+                const length = Math.floor(sr * durationSec);
+                const preDelay = Math.floor(sr * 0.018);
+                const ir = this.ctx.createBuffer(2, length, sr);
+                for (let ch = 0; ch < 2; ch++) {
+                    const data = ir.getChannelData(ch);
+                    let lp = 0;
+                    for (let i = preDelay; i < length; i++) {
+                        const env = Math.pow(1 - (i - preDelay) / (length - preDelay), decayRate);
+                        const white = Math.random() * 2 - 1;
+                        lp = lp * 0.72 + white * 0.28; // 고역 감쇠된 따뜻한 룸 잔향
+                        data[i] = lp * env * 0.55;
+                    }
+                }
+                return ir;
+            }
+
+            buildPinkNoiseBuffer(durationSec) {
+                const sr = this.ctx.sampleRate;
+                const length = Math.floor(sr * durationSec);
+                const buf = this.ctx.createBuffer(1, length, sr);
+                const out = buf.getChannelData(0);
+                let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+                for (let i = 0; i < length; i++) {
+                    const white = Math.random() * 2 - 1;
+                    b0 = 0.99886 * b0 + white * 0.0555179;
+                    b1 = 0.99332 * b1 + white * 0.0750759;
+                    b2 = 0.96900 * b2 + white * 0.1538520;
+                    b3 = 0.86650 * b3 + white * 0.3104856;
+                    b4 = 0.55000 * b4 + white * 0.5329522;
+                    b5 = -0.7616 * b5 - white * 0.0168980;
+                    out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+                    b6 = white * 0.115926;
+                }
+                return buf;
+            }
+
+            // 1) FM 로즈 일렉트릭 피아노 보이스
+            triggerEpiano(notes, dur, time, vel = 0.5) {
+                if (!this.initialized) return;
+                const list = Array.isArray(notes) ? notes : [notes];
+                const hold = this.durToSec(dur);
+                const perVoiceVel = (vel / Math.sqrt(list.length)) * 0.55;
+
+                list.forEach((n) => {
+                    const freq = this.noteToFreq(n);
+                    const carrier = this.ctx.createOscillator();
+                    const mod = this.ctx.createOscillator();
+                    const modGain = this.ctx.createGain();
+                    const amp = this.ctx.createGain();
+
+                    carrier.type = "sine";
+                    carrier.frequency.setValueAtTime(freq, time);
+
+                    // 3.01 배음비로 초기 타건 시 맑은 벨 배음 합성
+                    mod.type = "sine";
+                    mod.frequency.setValueAtTime(freq * 3.01, time);
+
+                    const peakMod = freq * 2.4;
+                    modGain.gain.setValueAtTime(0.01, time);
+                    modGain.gain.linearRampToValueAtTime(peakMod, time + 0.005);
+                    modGain.gain.exponentialRampToValueAtTime(Math.max(1, freq * 0.12), time + 0.28);
+                    modGain.gain.exponentialRampToValueAtTime(0.01, time + hold + 0.75);
+
+                    amp.gain.setValueAtTime(0.0001, time);
+                    amp.gain.linearRampToValueAtTime(perVoiceVel, time + 0.008);
+                    amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, perVoiceVel * 0.28), time + hold);
+                    amp.gain.exponentialRampToValueAtTime(0.0001, time + hold + 0.75);
+
+                    mod.connect(modGain);
+                    modGain.connect(carrier.frequency);
+                    carrier.connect(amp);
+                    amp.connect(this.epianoBus);
+
+                    mod.start(time);
+                    carrier.start(time);
+                    const stopAt = time + hold + 0.8;
+                    mod.stop(stopAt);
+                    carrier.stop(stopAt);
+                });
+            }
+
+            // 2) FM 어쿠스틱 우드 베이스 보이스
+            triggerBass(note, dur, time, vel = 0.8) {
+                if (!this.initialized) return;
+                const freq = this.noteToFreq(note);
+                const hold = this.durToSec(dur);
+
+                const carrier = this.ctx.createOscillator();
+                const mod = this.ctx.createOscillator();
+                const modGain = this.ctx.createGain();
+                const amp = this.ctx.createGain();
+
+                carrier.type = "sine";
+                carrier.frequency.setValueAtTime(freq, time);
+
+                mod.type = "triangle";
+                mod.frequency.setValueAtTime(freq * 1.0, time);
+
+                modGain.gain.setValueAtTime(0.01, time);
+                modGain.gain.linearRampToValueAtTime(freq * 3.5, time + 0.006);
+                modGain.gain.exponentialRampToValueAtTime(Math.max(1, freq * 0.18), time + 0.17);
+
+                const peak = vel * 0.55;
+                amp.gain.setValueAtTime(0.0001, time);
+                amp.gain.linearRampToValueAtTime(peak, time + 0.012);
+                amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * 0.22), time + hold * 0.85);
+                amp.gain.exponentialRampToValueAtTime(0.0001, time + hold + 0.22);
+
+                mod.connect(modGain);
+                modGain.connect(carrier.frequency);
+                carrier.connect(amp);
+                amp.connect(this.bassBus);
+
+                mod.start(time);
+                carrier.start(time);
+                const stopAt = time + hold + 0.26;
+                mod.stop(stopAt);
+                carrier.stop(stopAt);
+            }
+
+            // 3) 비정수 배음 클러스터 기반 FM 라이드 심벌 & 핑크 노이즈 브러시 스네어
+            triggerRide(baseFreq, dur, time, vel = 0.4) {
+                if (!this.initialized) return;
+                const ratios = [1.0, 1.47, 2.11, 2.89, 3.76];
+                const hp = this.ctx.createBiquadFilter();
+                hp.type = "highpass";
+                hp.frequency.setValueAtTime(4800, time);
+
+                const amp = this.ctx.createGain();
+                const peak = vel * 0.11;
+                amp.gain.setValueAtTime(0.0001, time);
+                amp.gain.linearRampToValueAtTime(peak, time + 0.002);
+                amp.gain.exponentialRampToValueAtTime(0.0001, time + 0.24);
+
+                hp.connect(amp);
+                amp.connect(this.drumBus);
+
+                ratios.forEach((ratio) => {
+                    const osc = this.ctx.createOscillator();
+                    osc.type = "square";
+                    osc.frequency.setValueAtTime(baseFreq * ratio * 6.2, time);
+                    osc.connect(hp);
+                    osc.start(time);
+                    osc.stop(time + 0.26);
+                });
+            }
+
+            triggerBrush(time, vel = 0.5) {
+                if (!this.initialized || !this.pinkNoiseBuffer) return;
+                const src = this.ctx.createBufferSource();
+                src.buffer = this.pinkNoiseBuffer;
+
+                const bp = this.ctx.createBiquadFilter();
+                bp.type = "bandpass";
+                bp.frequency.setValueAtTime(1850, time);
+                bp.Q.setValueAtTime(0.9, time);
+
+                const amp = this.ctx.createGain();
+                const peak = vel * 0.22;
+                amp.gain.setValueAtTime(0.0001, time);
+                amp.gain.linearRampToValueAtTime(peak, time + 0.015);
+                amp.gain.exponentialRampToValueAtTime(0.0001, time + 0.17);
+
+                src.connect(bp);
+                bp.connect(amp);
+                amp.connect(this.drumBus);
+
+                src.start(time);
+                src.stop(time + 0.2);
+            }
+
+            // 4) FM 테너 색소폰 / 웜 브라스 솔로 (포르타멘토 & 비브라토)
+            triggerSolo(note, dur, time, vel = 0.5) {
+                if (!this.initialized) return;
+                const targetFreq = this.noteToFreq(note);
+                const startFreq = this.lastSoloFreq || targetFreq;
+                this.lastSoloFreq = targetFreq;
+                const hold = this.durToSec(dur);
+
+                const carrier = this.ctx.createOscillator();
+                const mod = this.ctx.createOscillator();
+                const modGain = this.ctx.createGain();
+                const vib = this.ctx.createOscillator();
+                const vibGain = this.ctx.createGain();
+                const lp = this.ctx.createBiquadFilter();
+                const amp = this.ctx.createGain();
+
+                carrier.type = "sine";
+                carrier.frequency.setValueAtTime(startFreq, time);
+                carrier.frequency.exponentialRampToValueAtTime(targetFreq, time + 0.035);
+
+                mod.type = "sine";
+                mod.frequency.setValueAtTime(startFreq * 2, time);
+                mod.frequency.exponentialRampToValueAtTime(targetFreq * 2, time + 0.035);
+
+                // 부드러운 호흡 어택의 배음 엔벨로프
+                modGain.gain.setValueAtTime(targetFreq * 0.4, time);
+                modGain.gain.linearRampToValueAtTime(targetFreq * 3.1, time + 0.065);
+                modGain.gain.exponentialRampToValueAtTime(Math.max(1, targetFreq * 1.45), time + hold);
+
+                // 자연스러운 관악기 비브라토 (5.2 Hz)
+                vib.type = "sine";
+                vib.frequency.setValueAtTime(5.2, time);
+                vibGain.gain.setValueAtTime(0.01, time);
+                vibGain.gain.linearRampToValueAtTime(targetFreq * 0.013, time + 0.12);
+
+                lp.type = "lowpass";
+                lp.frequency.setValueAtTime(3200, time);
+
+                const peak = vel * 0.34;
+                amp.gain.setValueAtTime(0.0001, time);
+                amp.gain.linearRampToValueAtTime(peak, time + 0.045);
+                amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * 0.58), time + hold);
+                amp.gain.exponentialRampToValueAtTime(0.0001, time + hold + 0.35);
+
+                mod.connect(modGain);
+                modGain.connect(carrier.frequency);
+                vib.connect(vibGain);
+                vibGain.connect(carrier.frequency);
+
+                carrier.connect(lp);
+                lp.connect(amp);
+                amp.connect(this.soloBus);
+
+                mod.start(time);
+                vib.start(time);
+                carrier.start(time);
+                const stopAt = time + hold + 0.4;
+                mod.stop(stopAt);
+                vib.stop(stopAt);
+                carrier.stop(stopAt);
+            }
+
+            // 정밀 Web Audio Lookahead 스윙 스케줄러
+            scheduleStep(time) {
+                if (this.soundMode !== "JAZZ") return;
+
+                const bar = Math.floor(this.stepIndex / 8) % this.progression.length;
+                const eighthInBar = this.stepIndex % 8;
+                const currentHarmony = this.progression[bar];
+
+                // 4분음표마다 FM 우드 베이스 워킹 연주 (0, 2, 4, 6 스텝)
+                if (eighthInBar % 2 === 0) {
+                    const beat = eighthInBar / 2;
+                    const bassNote = currentHarmony.bassWalk[beat];
+                    const bassVel = beat === 0 || beat === 2 ? 0.85 : 0.72;
+                    this.triggerBass(bassNote, "4n", time, bassVel);
+
+                    // FM 라이드 심벌 정박
+                    this.triggerRide(360, "32n", time, 0.42);
+
+                    // 2박과 4박에 은은한 브러시 스네어 백비트 추가
+                    if (beat === 1 || beat === 3) {
+                        this.triggerBrush(time, 0.5);
+                    }
+                } else if (eighthInBar === 3 || eighthInBar === 7) {
+                    // 스윙 라이드 심벌 엇박 ("딩 - 딩가 - 딩 - 딩가")
+                    this.triggerRide(415, "64n", time, 0.26);
+                }
+
+                // FM 로즈 피아노 스윙 컴핑
+                if (eighthInBar === 0) {
+                    const vel = 0.52 + Math.random() * 0.16;
+                    this.triggerEpiano(currentHarmony.chords, "4n", time, vel);
+                } else if (eighthInBar === 3 && Math.random() > 0.25) {
+                    const vel = 0.4 + Math.random() * 0.15;
+                    this.triggerEpiano(currentHarmony.chords, "8n", time, vel);
+                } else if (eighthInBar === 6 && Math.random() > 0.48) {
+                    const vel = 0.38 + Math.random() * 0.14;
+                    this.triggerEpiano(currentHarmony.chords, "8n", time, vel);
+                }
+
+                // 자연스러운 선율 흐름을 타는 FM 관악기 즉흥 솔로
+                if (Math.random() < 0.38) {
+                    const notes = currentHarmony.scale;
+                    const stepMove = Math.floor(Math.random() * 3) - 1;
+                    if (Math.random() < 0.25) {
+                        this.lastSoloIdx = Math.floor(Math.random() * notes.length);
+                    } else {
+                        this.lastSoloIdx = Math.max(0, Math.min(notes.length - 1, this.lastSoloIdx + stepMove));
+                    }
+                    const pick = notes[this.lastSoloIdx];
+                    const dur = Math.random() > 0.45 ? "8n" : "4n";
+                    const soloVel = 0.48 + Math.random() * 0.2;
+                    this.triggerSolo(pick, dur, time, soloVel);
+                }
+            }
+
+            runScheduler() {
+                if (!this.isPlaying || !this.ctx) return;
+                const lookAheadSec = 0.12;
+                while (this.nextStepTime < this.ctx.currentTime + lookAheadSec) {
+                    this.scheduleStep(this.nextStepTime);
+                    const eighthSec = (60 / this.currentBpm) * 0.5;
+                    // 정박 8분음표는 길게, 엇박 8분음표는 짧게 배치하여 정통 재즈 스윙 그루브 형성
+                    const isDownbeat = (this.stepIndex % 2) === 0;
+                    const swingOffset = eighthSec * this.swing * 0.55;
+                    const stepDur = isDownbeat ? (eighthSec + swingOffset) : (eighthSec - swingOffset);
+                    this.nextStepTime += Math.max(0.04, stepDur);
+                    this.stepIndex++;
+                }
+            }
+
+            async startBGM() {
+                await this.init();
+                if (!this.initialized || !this.ctx) return;
+                if (!this.isPlaying) {
+                    this.isPlaying = true;
+                    this.nextStepTime = this.ctx.currentTime + 0.04;
+                    if (this.schedulerId) clearInterval(this.schedulerId);
+                    this.schedulerId = setInterval(() => this.runScheduler(), 30);
+                }
+                this.updateUI();
+            }
+
+            // 레벨 상승에 맞춰 스윙에서 업템포 비밥까지 연주 속도(BPM)를 가속
+            setTempoByLevel(currentLevel) {
+                const targetBpm = Math.min(196, this.baseBpm + (currentLevel - 1) * 7);
+                const targetSwing = Math.max(0.22, 0.38 - (currentLevel - 1) * 0.014);
+                this.currentBpm = targetBpm;
+                this.swing = targetSwing;
+                this.updateUI();
+            }
+
+            pauseBGM() {
+                if (this.schedulerId) {
+                    clearInterval(this.schedulerId);
+                    this.schedulerId = null;
+                }
+                this.isPlaying = false;
+                this.updateUI();
+            }
+
+            toggleMute() {
+                if (this.soundMode === "JAZZ") {
+                    this.soundMode = "SFX";
+                } else if (this.soundMode === "SFX") {
+                    this.soundMode = "MUTE";
+                } else {
+                    this.soundMode = "JAZZ";
+                }
+                this.updateUI();
+            }
+
+            // 음악이 나오지 않을 때('SFX' 모드)만 게임 효과음 허용
+            canPlaySFX() {
+                if (!this.initialized || !this.ctx) return false;
+                const isMusicPlaying = this.soundMode === "JAZZ" && this.isPlaying;
+                if (isMusicPlaying || this.soundMode !== "SFX") return false;
+                return true;
+            }
+
+            // 효과음: 이동 및 회전 (맑은 FM 일렉트릭 피아노 벨 톤)
+            playTick(pitch = "G5") {
+                if (!this.canPlaySFX()) return;
+                this.triggerEpiano(pitch, "32n", this.ctx.currentTime, 0.42);
+            }
+
+            // 효과음: 하드 드롭
+            playDrop() {
+                if (!this.canPlaySFX()) return;
+                this.triggerBass("C2", "16n", this.ctx.currentTime, 0.9);
+            }
+
+            // 효과음: 라인 클리어 (기분 좋은 재즈 메이저9 아르페지오)
+            playLineClear(count) {
+                if (!this.canPlaySFX()) return;
+                const now = this.ctx.currentTime;
+                const chord = count >= 4
+                    ? ["C4", "E4", "G4", "B4", "D5", "G5"]
+                    : ["F4", "A4", "C5", "E5"];
+                chord.forEach((note, idx) => {
+                    this.triggerEpiano(note, "8n", now + idx * 0.055, 0.85);
+                });
+            }
+
+            // 효과음: 게임 오버
+            playGameOver() {
+                if (!this.canPlaySFX()) return;
+                const now = this.ctx.currentTime;
+                this.triggerEpiano(["D3", "Ab3", "C4", "F4"], "2n", now, 0.75);
+            }
+
+            updateUI() {
+                const vinyl = document.getElementById("vinylIcon");
+                const statusText = document.getElementById("musicStatusText");
+                const bgmLabel = document.getElementById("bgmLabel");
+                const bgmIcon = document.getElementById("bgmIcon");
+
+                // 현재 BPM에 비례해 상단 LP 레코드 회전 속도 조절
+                const spinDuration = (4 * (this.baseBpm / this.currentBpm)).toFixed(2);
+                vinyl.style.animationDuration = `${spinDuration}s`;
+
+                const activelyPlaying = this.isPlaying && this.soundMode === "JAZZ";
+                if (activelyPlaying) {
+                    vinyl.classList.remove("vinyl-paused");
+                    vinyl.classList.add("vinyl-spinning");
+                    statusText.textContent = `FM Jazz Quartet • ${this.currentBpm} BPM 연주 중`;
+                } else {
+                    vinyl.classList.remove("vinyl-spinning");
+                    vinyl.classList.add("vinyl-paused");
+                    if (this.soundMode === "JAZZ") {
+                        statusText.textContent = `FM Jazz Quartet • ${this.currentBpm} BPM 일시정지`;
+                    } else if (this.soundMode === "SFX") {
+                        statusText.textContent = "재즈 OFF • 게임 효과음 모드";
+                    } else {
+                        statusText.textContent = "전체 사운드 음소거됨";
+                    }
+                }
+
+                if (this.soundMode === "JAZZ") {
+                    bgmLabel.textContent = "재즈 ON";
+                    bgmIcon.textContent = "🎷";
+                } else if (this.soundMode === "SFX") {
+                    bgmLabel.textContent = "효과음만";
+                    bgmIcon.textContent = "🔊";
+                } else {
+                    bgmLabel.textContent = "음소거";
+                    bgmIcon.textContent = "🔇";
+                }
+            }
+        }
+
+        /**
+         * 2. 테트리스 게임 코어 설정 및 로직
+         */
+        const COLS = 10;
+        const ROWS = 20;
+
+        // 재즈 라운지 감성에 어울리는 따뜻하고 선명한 블록 컬러 팔레트
+        const SHAPES = {
+            I: {
+                matrix: [
+                    [0, 0, 0, 0],
+                    [1, 1, 1, 1],
+                    [0, 0, 0, 0],
+                    [0, 0, 0, 0]
+                ],
+                color: "#38bdf8" // 스카이 블루
+            },
+            O: {
+                matrix: [
+                    [1, 1],
+                    [1, 1]
+                ],
+                color: "#fbbf24" // 골든 앰버
+            },
+            T: {
+                matrix: [
+                    [0, 1, 0],
+                    [1, 1, 1],
+                    [0, 0, 0]
+                ],
+                color: "#c084fc" // 벨벳 퍼플
+            },
+            S: {
+                matrix: [
+                    [0, 1, 1],
+                    [1, 1, 0],
+                    [0, 0, 0]
+                ],
+                color: "#34d399" // 에메랄드 민트
+            },
+            Z: {
+                matrix: [
+                    [1, 1, 0],
+                    [0, 1, 1],
+                    [0, 0, 0]
+                ],
+                color: "#fb7185" // 로즈 코랄
+            },
+            J: {
+                matrix: [
+                    [1, 0, 0],
+                    [1, 1, 1],
+                    [0, 0, 0]
+                ],
+                color: "#60a5fa" // 로열 블루
+            },
+            L: {
+                matrix: [
+                    [0, 0, 1],
+                    [1, 1, 1],
+                    [0, 0, 0]
+                ],
+                color: "#fb923c" // 웜 오렌지
+            }
+        };
+
+        const PIECE_KEYS = Object.keys(SHAPES);
+
+        // 캔버스 및 컨텍스트 참조
+        const boardCanvas = document.getElementById("boardCanvas");
+        const ctx = boardCanvas.getContext("2d");
+        const holdCanvas = document.getElementById("holdCanvas");
+        const holdCtx = holdCanvas.getContext("2d");
+        const nextCanvasDesktop = document.getElementById("nextCanvasDesktop");
+        const nextCtxDesktop = nextCanvasDesktop.getContext("2d");
+        const nextCanvasMobile = document.getElementById("nextCanvasMobile");
+        const nextCtxMobile = nextCanvasMobile.getContext("2d");
+
+        const jazzAudio = new LoungeJazzAudio();
+
+        // 게임 상태 변수
+        let cellSize = 26;
+        let grid = [];
+        let bag = [];
+        let currentPiece = null;
+        let nextKey = null;
+        let holdKey = null;
+        let holdUsedThisTurn = false;
+
+        let score = 0;
+        let lines = 0;
+        let level = 1;
+
+        let gameState = "READY"; // READY, PLAYING, PAUSED, GAMEOVER
+        let dropCounter = 0;
+        let lastTime = 0;
+        let flashRows = [];
+        let flashTimer = 0;
+
+        // 화면 크기에 맞춰 보드 캔버스 셀 크기를 반응형으로 계산
+        function resizeBoard() {
+            const viewportHeight = window.innerHeight;
+            const viewportWidth = window.innerWidth;
+
+            // 모바일/데스크톱 화면 여백을 고려해 최적 셀 크기 산출
+            const maxBoardHeight = viewportHeight < 700 ? viewportHeight * 0.50 : Math.min(viewportHeight * 0.62, 560);
+            const maxBoardWidth = Math.min(viewportWidth - 48, 320);
+
+            cellSize = Math.max(18, Math.floor(Math.min(maxBoardHeight / ROWS, maxBoardWidth / COLS)));
+
+            boardCanvas.width = COLS * cellSize;
+            boardCanvas.height = ROWS * cellSize;
+
+            renderAll();
+        }
+
+        // 빈 보드 생성
+        function createEmptyGrid() {
+            return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+        }
+
+        // 7-Bag 랜덤 생성기 (블록이 골고루 나오도록 보장)
+        function pullFromBag() {
+            if (bag.length === 0) {
+                bag = [...PIECE_KEYS];
+                for (let i = bag.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [bag[i], bag[j]] = [bag[j], bag[i]];
+                }
+            }
+            return bag.pop();
+        }
+
+        function createPiece(key) {
+            const template = SHAPES[key];
+            const matrix = template.matrix.map(row => [...row]);
+            return {
+                key,
+                matrix,
+                color: template.color,
+                x: Math.floor((COLS - matrix[0].length) / 2),
+                y: 0
+            };
+        }
+
+        // 충돌 판정
+        function hasCollision(matrix, offsetX, offsetY) {
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (!matrix[r][c]) continue;
+                    const targetX = offsetX + c;
+                    const targetY = offsetY + r;
+
+                    if (targetX < 0 || targetX >= COLS || targetY >= ROWS) {
+                        return true;
+                    }
+                    if (targetY >= 0 && grid[targetY][targetX] !== null) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // 행렬 시계방향 90도 회전
+        function rotateMatrixCW(matrix) {
+            const N = matrix.length;
+            const result = Array.from({ length: N }, () => Array(N).fill(0));
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    result[c][N - 1 - r] = matrix[r][c];
+                }
+            }
+            return result;
+        }
+
+        // 벽 차기(Wall Kick)를 지원하는 블록 회전
+        function rotateCurrentPiece() {
+            if (gameState !== "PLAYING" || !currentPiece) return;
+            const rotated = rotateMatrixCW(currentPiece.matrix);
+            const kicks = [0, -1, 1, -2, 2];
+
+            for (const dx of kicks) {
+                if (!hasCollision(rotated, currentPiece.x + dx, currentPiece.y)) {
+                    currentPiece.matrix = rotated;
+                    currentPiece.x += dx;
+                    jazzAudio.playTick("A5");
+                    renderAll();
+                    return;
+                }
+            }
+        }
+
+        // 좌우/아래 이동
+        function moveCurrentPiece(dx, dy) {
+            if (gameState !== "PLAYING" || !currentPiece) return false;
+            if (!hasCollision(currentPiece.matrix, currentPiece.x + dx, currentPiece.y + dy)) {
+                currentPiece.x += dx;
+                currentPiece.y += dy;
+                if (dx !== 0) jazzAudio.playTick("E5");
+                renderAll();
+                return true;
+            }
+            return false;
+        }
+
+        // 고스트 블록(착지 예상 위치)의 Y좌표 계산
+        function getGhostY() {
+            if (!currentPiece) return 0;
+            let ghostY = currentPiece.y;
+            while (!hasCollision(currentPiece.matrix, currentPiece.x, ghostY + 1)) {
+                ghostY++;
+            }
+            return ghostY;
+        }
+
+        // 하드 드롭
+        function hardDrop() {
+            if (gameState !== "PLAYING" || !currentPiece) return;
+            const targetY = getGhostY();
+            const droppedCells = targetY - currentPiece.y;
+            currentPiece.y = targetY;
+            score += droppedCells * 2;
+            jazzAudio.playDrop();
+            lockCurrentPiece();
+        }
+
+        // 홀드(Hold) 기능
+        function holdCurrentPiece() {
+            if (gameState !== "PLAYING" || !currentPiece || holdUsedThisTurn) return;
+            jazzAudio.playTick("C5");
+            const activeKey = currentPiece.key;
+            if (!holdKey) {
+                holdKey = activeKey;
+                spawnNextPiece();
+            } else {
+                const swapKey = holdKey;
+                holdKey = activeKey;
+                currentPiece = createPiece(swapKey);
+            }
+            holdUsedThisTurn = true;
+            renderAll();
+        }
+
+        // 블록 고정 및 줄 완성 체크
+        function lockCurrentPiece() {
+            const { matrix, x, y, color } = currentPiece;
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (matrix[r][c]) {
+                        const gy = y + r;
+                        const gx = x + c;
+                        if (gy >= 0 && gy < ROWS && gx >= 0 && gx < COLS) {
+                            grid[gy][gx] = color;
+                        }
+                    }
+                }
+            }
+
+            // 완성된 줄 탐색
+            const completed = [];
+            for (let r = 0; r < ROWS; r++) {
+                if (grid[r].every(cell => cell !== null)) {
+                    completed.push(r);
+                }
+            }
+
+            if (completed.length > 0) {
+                // 라인 클리어 점수 반영
+                const lineScores = [0, 100, 300, 500, 800];
+                score += (lineScores[completed.length] || 800) * level;
+                lines += completed.length;
+                const nextLevel = Math.floor(lines / 10) + 1;
+                if (nextLevel !== level) {
+                    level = nextLevel;
+                    jazzAudio.setTempoByLevel(level);
+                }
+
+                jazzAudio.playLineClear(completed.length);
+
+                // 시각적 플래시 효과 후 줄 제거
+                flashRows = completed;
+                flashTimer = 140;
+
+                setTimeout(() => {
+                    const remaining = grid.filter((_, idx) => !completed.includes(idx));
+                    while (remaining.length < ROWS) {
+                        remaining.unshift(Array(COLS).fill(null));
+                    }
+                    grid = remaining;
+                    flashRows = [];
+                    spawnNextPiece();
+                    updateStatsUI();
+                    renderAll();
+                }, 130);
+            } else {
+                spawnNextPiece();
+                updateStatsUI();
+                renderAll();
+            }
+        }
+
+        // 다음 블록 소환
+        function spawnNextPiece() {
+            const key = nextKey || pullFromBag();
+            nextKey = pullFromBag();
+            currentPiece = createPiece(key);
+            holdUsedThisTurn = false;
+
+            // 소환 즉시 충돌하면 게임 오버
+            if (hasCollision(currentPiece.matrix, currentPiece.x, currentPiece.y)) {
+                triggerGameOver();
+            }
+        }
+
+        function saveBestScore() {
+            try {
+                const prevBest = Number(localStorage.getItem("jazz_tetris_best")) || 0;
+                if (score > prevBest) {
+                    localStorage.setItem("jazz_tetris_best", String(score));
+                }
+            } catch (_) {}
+        }
+
+        function updateStatsUI() {
+            document.getElementById("scoreVal").textContent = score.toLocaleString();
+            document.getElementById("levelVal").textContent = level;
+            document.getElementById("linesVal").textContent = lines;
+            saveBestScore();
+        }
+
+        // 새 게임 시작
+        async function startNewGame() {
+            grid = createEmptyGrid();
+            bag = [];
+            score = 0;
+            lines = 0;
+            level = 1;
+            holdKey = null;
+            holdUsedThisTurn = false;
+            nextKey = pullFromBag();
+
+            updateStatsUI();
+            spawnNextPiece();
+
+            gameState = "PLAYING";
+            document.getElementById("overlayModal").classList.add("hidden");
+            document.getElementById("pauseBtn").textContent = "일시정지";
+
+            await jazzAudio.startBGM();
+            jazzAudio.setTempoByLevel(level);
+            lastTime = performance.now();
+            renderAll();
+        }
+
+        // 일시정지 토글
+        function togglePause() {
+            if (gameState === "READY" || gameState === "GAMEOVER") return;
+
+            const modal = document.getElementById("overlayModal");
+            const modalTitle = document.getElementById("modalTitle");
+            const modalDesc = document.getElementById("modalDesc");
+            const startBtn = document.getElementById("startGameBtn");
+            const pauseBtn = document.getElementById("pauseBtn");
+
+            if (gameState === "PLAYING") {
+                gameState = "PAUSED";
+                jazzAudio.pauseBGM();
+                pauseBtn.textContent = "계속하기";
+                modalTitle.textContent = "Intermission";
+                modalDesc.innerHTML = "잠시 쉬어가는 인터미션 시간입니다.<br>준비가 되면 연주를 이어가세요.";
+                startBtn.textContent = "연주 계속하기";
+                modal.classList.remove("hidden");
+            } else if (gameState === "PAUSED") {
+                gameState = "PLAYING";
+                jazzAudio.startBGM();
+                pauseBtn.textContent = "일시정지";
+                modal.classList.add("hidden");
+                lastTime = performance.now();
+            }
+        }
+
+        // 게임 오버 처리
+        function triggerGameOver() {
+            gameState = "GAMEOVER";
+            jazzAudio.playGameOver();
+            jazzAudio.pauseBGM();
+
+            const modal = document.getElementById("overlayModal");
+            document.getElementById("modalTitle").textContent = "Encore!";
+            document.getElementById("modalDesc").innerHTML =
+                `멋진 연주였습니다!<br>최종 점수: <strong class="text-amber-300">${score.toLocaleString()}점</strong> (${lines}줄 클리어)`;
+            document.getElementById("startGameBtn").textContent = "앵콜 연주 시작 (재시작)";
+            modal.classList.remove("hidden");
+        }
+
+        /**
+         * 3. 그래픽 렌더링 (고급스러운 벨벳 & 골드 라운지 블록 스타일)
+         */
+        function drawStyledCell(context, gx, gy, size, color, alpha = 1, isGhost = false) {
+            const px = gx * size;
+            const py = gy * size;
+            const pad = 1.5;
+            const r = Math.max(3, size * 0.18);
+
+            context.save();
+            context.globalAlpha = alpha;
+
+            if (isGhost) {
+                context.strokeStyle = color;
+                context.lineWidth = 1.5;
+                context.setLineDash([3, 3]);
+                roundRectPath(context, px + pad + 1, py + pad + 1, size - (pad + 1) * 2, size - (pad + 1) * 2, r);
+                context.stroke();
+                context.restore();
+                return;
+            }
+
+            // 메인 블록 채우기
+            context.fillStyle = color;
+            roundRectPath(context, px + pad, py + pad, size - pad * 2, size - pad * 2, r);
+            context.fill();
+
+            // 상단 은은한 하이라이트 광택
+            context.fillStyle = "rgba(255, 255, 255, 0.24)";
+            roundRectPath(context, px + pad + 2, py + pad + 2, size - (pad + 2) * 2, (size - pad * 2) * 0.36, r * 0.6);
+            context.fill();
+
+            context.restore();
+        }
+
+        function roundRectPath(context, x, y, w, h, r) {
+            context.beginPath();
+            context.moveTo(x + r, y);
+            context.arcTo(x + w, y, x + w, y + h, r);
+            context.arcTo(x + w, y + h, x, y + h, r);
+            context.arcTo(x, y + h, x, y, r);
+            context.arcTo(x, y, x + w, y, r);
+            context.closePath();
+        }
+
+        function renderBoard() {
+            // 배경 클리어
+            ctx.fillStyle = "#090b12";
+            ctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
+
+            // 은은한 격자선
+            ctx.strokeStyle = "rgba(245, 158, 11, 0.06)";
+            ctx.lineWidth = 1;
+            for (let c = 1; c < COLS; c++) {
+                ctx.beginPath();
+                ctx.moveTo(c * cellSize, 0);
+                ctx.lineTo(c * cellSize, boardCanvas.height);
+                ctx.stroke();
+            }
+            for (let r = 1; r < ROWS; r++) {
+                ctx.beginPath();
+                ctx.moveTo(0, r * cellSize);
+                ctx.lineTo(boardCanvas.width, r * cellSize);
+                ctx.stroke();
+            }
+
+            // 고정된 블록 렌더링
+            for (let r = 0; r < ROWS; r++) {
+                if (flashRows.includes(r)) {
+                    ctx.fillStyle = "rgba(252, 211, 77, 0.85)";
+                    ctx.fillRect(0, r * cellSize, boardCanvas.width, cellSize);
+                    continue;
+                }
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r] && grid[r][c]) {
+                        drawStyledCell(ctx, c, r, cellSize, grid[r][c]);
+                    }
+                }
+            }
+
+            // 현재 조작 중인 블록과 고스트 블록 렌더링
+            if (currentPiece && gameState === "PLAYING" && flashRows.length === 0) {
+                const ghostY = getGhostY();
+                const { matrix, x, y, color } = currentPiece;
+
+                // 착지 위치 가이드(Ghost)
+                for (let r = 0; r < matrix.length; r++) {
+                    for (let c = 0; c < matrix[r].length; c++) {
+                        if (matrix[r][c]) {
+                            drawStyledCell(ctx, x + c, ghostY + r, cellSize, color, 0.45, true);
+                        }
+                    }
+                }
+
+                // 실제 현재 블록
+                for (let r = 0; r < matrix.length; r++) {
+                    for (let c = 0; c < matrix[r].length; c++) {
+                        if (matrix[r][c]) {
+                            drawStyledCell(ctx, x + c, y + r, cellSize, color, 1, false);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 미니 프리뷰 캔버스(Next / Hold) 렌더링
+        function renderMiniPreview(miniCtx, canvasEl, pieceKey) {
+            miniCtx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+            if (!pieceKey) return;
+
+            const { matrix, color } = SHAPES[pieceKey];
+            const miniSize = 16;
+
+            // 실제 채워진 블록의 바운딩 박스 계산하여 정중앙 정렬
+            let minR = matrix.length, maxR = 0, minC = matrix[0].length, maxC = 0;
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (matrix[r][c]) {
+                        minR = Math.min(minR, r);
+                        maxR = Math.max(maxR, r);
+                        minC = Math.min(minC, c);
+                        maxC = Math.max(maxC, c);
+                    }
+                }
+            }
+
+            const pieceW = (maxC - minC + 1) * miniSize;
+            const pieceH = (maxR - minR + 1) * miniSize;
+            const startX = (canvasEl.width - pieceW) / 2;
+            const startY = (canvasEl.height - pieceH) / 2;
+
+            miniCtx.save();
+            miniCtx.translate(startX - minC * miniSize, startY - minR * miniSize);
+            for (let r = minR; r <= maxR; r++) {
+                for (let c = minC; c <= maxC; c++) {
+                    if (matrix[r][c]) {
+                        drawStyledCell(miniCtx, c, r, miniSize, color, holdUsedThisTurn && miniCtx === holdCtx ? 0.45 : 1);
+                    }
+                }
+            }
+            miniCtx.restore();
+        }
+
+        function renderAll() {
+            renderBoard();
+            renderMiniPreview(holdCtx, holdCanvas, holdKey);
+            renderMiniPreview(nextCtxDesktop, nextCanvasDesktop, nextKey);
+            renderMiniPreview(nextCtxMobile, nextCanvasMobile, nextKey);
+        }
+
+        /**
+         * 4. 메인 게임 애니메이션 루프
+         */
+        function gameLoop(timestamp) {
+            const deltaTime = timestamp - lastTime;
+            lastTime = timestamp;
+
+            if (gameState === "PLAYING" && flashRows.length === 0) {
+                dropCounter += deltaTime;
+                // 레벨이 올라갈수록 낙하 속도 증가
+                const dropInterval = Math.max(110, 850 - (level - 1) * 65);
+                if (dropCounter >= dropInterval) {
+                    if (!moveCurrentPiece(0, 1)) {
+                        lockCurrentPiece();
+                    }
+                    dropCounter = 0;
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * 5. 입력 이벤트 바인딩 (키보드, 하단 버튼, 보드 터치 제스처)
+         */
+        document.addEventListener("keydown", (e) => {
+            if (gameState !== "PLAYING") {
+                if (e.code === "Enter" && gameState !== "PAUSED") {
+                    startNewGame();
+                } else if (e.code === "Escape" || e.code === "KeyP") {
+                    togglePause();
+                }
+                return;
+            }
+
+            switch (e.code) {
+                case "ArrowLeft":
+                    e.preventDefault();
+                    moveCurrentPiece(-1, 0);
+                    break;
+                case "ArrowRight":
+                    e.preventDefault();
+                    moveCurrentPiece(1, 0);
+                    break;
+                case "ArrowDown":
+                    e.preventDefault();
+                    if (moveCurrentPiece(0, 1)) {
+                        score += 1;
+                        updateStatsUI();
+                        dropCounter = 0;
+                    }
+                    break;
+                case "ArrowUp":
+                case "KeyX":
+                    e.preventDefault();
+                    rotateCurrentPiece();
+                    break;
+                case "Space":
+                    e.preventDefault();
+                    hardDrop();
+                    break;
+                case "KeyC":
+                case "ShiftLeft":
+                case "ShiftRight":
+                    e.preventDefault();
+                    holdCurrentPiece();
+                    break;
+                case "KeyP":
+                case "Escape":
+                    e.preventDefault();
+                    togglePause();
+                    break;
+            }
+        });
+
+        // 상단 및 모달 버튼 이벤트
+        document.getElementById("startGameBtn").addEventListener("click", () => {
+            if (gameState === "PAUSED") {
+                togglePause();
+            } else {
+                startNewGame();
+            }
+        });
+
+        document.getElementById("pauseBtn").addEventListener("click", togglePause);
+        document.getElementById("bgmToggleBtn").addEventListener("click", () => {
+            jazzAudio.toggleMute();
+        });
+        document.getElementById("launcherBackBtn").addEventListener("click", () => {
+            saveBestScore();
+            jazzAudio.pauseBGM();
+        });
+
+        // 하단 조작 버튼 이벤트
+        document.getElementById("btnLeft").addEventListener("click", () => moveCurrentPiece(-1, 0));
+        document.getElementById("btnRight").addEventListener("click", () => moveCurrentPiece(1, 0));
+        document.getElementById("btnRotate").addEventListener("click", () => rotateCurrentPiece());
+        document.getElementById("btnDown").addEventListener("click", () => {
+            if (moveCurrentPiece(0, 1)) {
+                score += 1;
+                updateStatsUI();
+                dropCounter = 0;
+            }
+        });
+        document.getElementById("btnHardDrop").addEventListener("click", () => hardDrop());
+        document.getElementById("btnHold").addEventListener("click", () => holdCurrentPiece());
+
+        // 캔버스 위 스와이프 및 탭 제스처 지원 (모바일 편의성 강화)
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchMoved = false;
+
+        boardCanvas.addEventListener("touchstart", (e) => {
+            if (gameState !== "PLAYING") return;
+            const t = e.touches[0];
+            touchStartX = t.clientX;
+            touchStartY = t.clientY;
+            touchMoved = false;
+        }, { passive: true });
+
+        boardCanvas.addEventListener("touchmove", (e) => {
+            if (gameState !== "PLAYING") return;
+            const t = e.touches[0];
+            const dx = t.clientX - touchStartX;
+            const dy = t.clientY - touchStartY;
+
+            if (Math.abs(dx) > 24) {
+                moveCurrentPiece(dx > 0 ? 1 : -1, 0);
+                touchStartX = t.clientX;
+                touchMoved = true;
+            } else if (dy > 28) {
+                if (moveCurrentPiece(0, 1)) {
+                    score += 1;
+                    updateStatsUI();
+                }
+                touchStartY = t.clientY;
+                touchMoved = true;
+            }
+        }, { passive: true });
+
+        boardCanvas.addEventListener("touchend", (e) => {
+            if (gameState !== "PLAYING") return;
+            const t = e.changedTouches[0];
+            const dy = t.clientY - touchStartY;
+            if (!touchMoved && Math.abs(dy) < 12) {
+                // 가볍게 탭하면 회전
+                rotateCurrentPiece();
+            }
+        });
+
+        window.addEventListener("resize", resizeBoard);
+
+        window.onload = function () {
+            grid = createEmptyGrid();
+            resizeBoard();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

@@ -96,7 +96,7 @@
     }
 
     /* =========================================================================
-       2. 상단 헤더 영역 (타이틀, 13종 수록 배지, 팔레트 스트립, 랜덤 실행 버튼)
+       2. 상단 헤더 영역 (타이틀, 14종 수록 배지, 팔레트 스트립, 랜덤 실행 버튼)
        ========================================================================= */
     .hero-header {
       background: linear-gradient(145deg, var(--pal-cream) 0%, var(--pal-linen) 100%);
@@ -314,7 +314,7 @@
     }
 
     /* =========================================================================
-       4. 13종 미니게임 카드 그리드 & 개별 카드 디자인
+       4. 14종 미니게임 카드 그리드 & 개별 카드 디자인
        ========================================================================= */
     .games-grid {
       display: grid;
@@ -717,7 +717,7 @@
     <header class="hero-header">
       <div class="hero-title-group">
         <div class="hero-badges">
-          <span class="status-pill">🎮 총 13종 수록</span>
+          <span class="status-pill">🎮 총 14종 수록</span>
           <span class="status-pill offline">
             <span class="status-dot" aria-hidden="true"></span>
             100% OFFLINE READY
@@ -733,7 +733,7 @@
       </div>
 
       <div class="hero-actions">
-        <button type="button" class="random-btn" id="randomLaunchBtn" title="13종 게임 중 하나를 무작위로 실행합니다 (단축키: R)">
+        <button type="button" class="random-btn" id="randomLaunchBtn" title="14종 게임 중 하나를 무작위로 실행합니다 (단축키: R)">
           <span class="dice-icon" aria-hidden="true">🎲</span>
           <span>랜덤 게임 실행</span>
         </button>
@@ -745,13 +745,13 @@
          ===================================================================== -->
     <nav class="filter-bar" aria-label="게임 카테고리 필터" role="tablist">
       <button type="button" class="filter-tab active" data-filter="all" role="tab" aria-selected="true">
-        전체 (13)
+        전체 (14)
       </button>
       <button type="button" class="filter-tab" data-filter="arcade" role="tab" aria-selected="false">
         ⚡ 아케이드 (5)
       </button>
       <button type="button" class="filter-tab" data-filter="puzzle" role="tab" aria-selected="false">
-        🧩 퍼즐 · 보드 (5)
+        🧩 퍼즐 · 보드 (6)
       </button>
       <button type="button" class="filter-tab" data-filter="memory" role="tab" aria-selected="false">
         🧠 메모리 · 두뇌 (1)
@@ -762,7 +762,7 @@
     </nav>
 
     <!-- =====================================================================
-         13종 미니게임 카드 그리드
+         14종 미니게임 카드 그리드
          ===================================================================== -->
     <main class="games-grid" id="gamesGrid" data-active-filter="all">
 
@@ -1495,6 +1495,59 @@
         </div>
       </a>
 
+      <!-- 재즈 라운지 테트리스 (FM Jazz Quartet) -->
+      <a href="./jazztetris.html"
+         class="game-card"
+         data-category="puzzle"
+         style="--card-accent: #D97706;"
+         aria-label="재즈 라운지 테트리스 (FM Jazz Quartet) 실행">
+        <div class="card-top">
+          <div class="icon-box" aria-hidden="true">
+            <!-- 맞춤형 바이닐 LP & 골드·퍼플 테트로미노 SVG 일러스트 -->
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="4" y="4" width="56" height="56" rx="12" fill="#0f172a" stroke="#f59e0b" stroke-width="2.2"/>
+              <circle cx="26" cy="26" r="16" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>
+              <circle cx="26" cy="26" r="11" fill="none" stroke="#475569" stroke-width="1" stroke-dasharray="3 2"/>
+              <circle cx="26" cy="26" r="5.5" fill="#f59e0b"/>
+              <circle cx="26" cy="26" r="2" fill="#0f172a"/>
+              <!-- 우하단 T-블록 & I-블록 포인트 -->
+              <rect x="34" y="36" width="8" height="8" rx="2" fill="#c084fc"/>
+              <rect x="26" y="44" width="8" height="8" rx="2" fill="#c084fc"/>
+              <rect x="34" y="44" width="8" height="8" rx="2" fill="#c084fc"/>
+              <rect x="42" y="44" width="8" height="8" rx="2" fill="#c084fc"/>
+              <rect x="46" y="20" width="8" height="8" rx="2" fill="#38bdf8"/>
+              <rect x="46" y="28" width="8" height="8" rx="2" fill="#38bdf8"/>
+            </svg>
+          </div>
+          <div class="card-meta-right">
+            <div class="cat-row">
+              <span class="category-badge">🧩 퍼즐 · 보드</span>
+            </div>
+            <span class="record-badge" id="jazzTetrisRecordBadge">🏆 최고 기록: 0점</span>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="card-title-row">
+            <h2 class="card-title">재즈 라운지 테트리스</h2>
+            <span class="card-subtitle">FM JAZZ QUARTET &amp; TETRIS</span>
+          </div>
+          <p class="card-desc">
+            실시간 FM 합성 기반의 로즈 피아노·우드 베이스·브러시 드럼·색소폰 스윙 연주가 레벨에 맞춰 템포를 높여가는 감성 라운지 테트리스.
+          </p>
+          <div class="tag-list">
+            <span class="feature-tag">실시간 FM 재즈 연주</span>
+            <span class="feature-tag">홀드 &amp; 고스트 블록</span>
+            <span class="feature-tag">터치 스와이프 지원</span>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <span class="file-label">./jazztetris.html</span>
+          <span class="play-cta">게임 실행 ▶</span>
+        </div>
+      </a>
+
     </main>
 
     <!-- =====================================================================
@@ -1502,7 +1555,7 @@
          ===================================================================== -->
     <footer class="launcher-footer">
       <p class="footer-guide">
-        💡 이 파일을 <span class="footer-code">index.html</span>로 저장해 13개의 미니게임 HTML 파일과 같은 폴더에 두면 오프라인 및 GitHub Pages에서 모든 게임 링크와 런처 복귀 버튼이 완벽히 연동됩니다.
+        💡 이 파일을 <span class="footer-code">index.html</span>로 저장해 14개의 미니게임 HTML 파일과 같은 폴더에 두면 오프라인 및 GitHub Pages에서 모든 게임 링크와 런처 복귀 버튼이 완벽히 연동됩니다.
       </p>
       <div class="shortcut-hint" aria-label="키보드 단축키 안내">
         <span>단축키:</span>
@@ -1531,6 +1584,7 @@
       const golfRecordBadge = document.getElementById('golfRecordBadge');
       const dotsRecordBadge = document.getElementById('dotsRecordBadge');
       const g2048RecordBadge = document.getElementById('g2048RecordBadge');
+      const jazzTetrisRecordBadge = document.getElementById('jazzTetrisRecordBadge');
 
       let isNavigatingRandom = false;
 
@@ -1727,6 +1781,21 @@
         } catch (err) {
           // 로컬 스토리지 접근 제한 환경에서도 안전하게 무시
         }
+
+        // (8) 재즈 라운지 테트리스(jazztetris.html) 최고 점수 조회
+        try {
+          if (jazzTetrisRecordBadge) {
+            const bestJazzTetris = Number(localStorage.getItem('jazz_tetris_best'));
+            if (Number.isFinite(bestJazzTetris) && bestJazzTetris > 0) {
+              jazzTetrisRecordBadge.textContent = `🏆 최고 기록: ${bestJazzTetris.toLocaleString()}점`;
+              jazzTetrisRecordBadge.classList.add('visible');
+            } else {
+              jazzTetrisRecordBadge.classList.remove('visible');
+            }
+          }
+        } catch (err) {
+          // 로컬 스토리지 접근 제한 환경에서도 안전하게 무시
+        }
       }
 
       /**
@@ -1768,7 +1837,7 @@
       });
 
       /**
-       * 3. 랜덤 게임 실행 (현재 화면에 표시 중이거나 전체 13개 중 무작위 선택 후 이동)
+       * 3. 랜덤 게임 실행 (현재 화면에 표시 중이거나 전체 14개 중 무작위 선택 후 이동)
        */
       function launchRandomGame() {
         if (isNavigatingRandom) return;
